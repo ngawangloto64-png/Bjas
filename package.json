@@ -1,0 +1,13 @@
+{
+  "name": "bjas",
+  "private": true,
+  "description": "Bhutan Journal of Animal Science – Online Journal & Research Management System",
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix client install",
+    "setup": "npm --prefix server run db:migrate && npm --prefix server run db:seed",
+    "dev": "concurrently -n api,web -c blue,green \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
+    "build": "npm --prefix client run build",
+    "start": "npm --prefix server start"
+  },
+  "devDependencies": { "concurrently": "^9.1.2" }
+}

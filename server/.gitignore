@@ -1,0 +1,6 @@
+node_modules
+.env
+uploads/*
+!uploads/.gitkeep
+# written by tests/journal.e2e.mjs on each run
+tests/fixtures/dl.docx

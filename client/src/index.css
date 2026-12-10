@@ -1,0 +1,81 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-50: #eef5fb;
+  --color-brand-100: #d6e7f5;
+  --color-brand-200: #a9cdea;
+  --color-brand-500: #2e75b6;
+  --color-brand-600: #245f95;
+  --color-brand-700: #1f4e79;
+  --color-brand-900: #10283f;
+  --color-saffron-400: #f5b041;
+  --color-saffron-500: #e8912d;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* ── Glass design system ─────────────────────────────────────────────────── */
+/* frosted panel – cards, tables, popovers */
+@utility glass {
+  background-color: rgb(255 255 255 / 0.62);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid rgb(255 255 255 / 0.7);
+  box-shadow: 0 8px 32px -12px rgb(16 40 63 / 0.18), inset 0 1px 0 rgb(255 255 255 / 0.8);
+}
+/* more opaque glass – modals, menus, sticky bars (readability over busy content) */
+@utility glass-strong {
+  background-color: rgb(255 255 255 / 0.82);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid rgb(255 255 255 / 0.75);
+  box-shadow: 0 20px 50px -20px rgb(16 40 63 / 0.35);
+}
+/* tinted brand glass – sidebar, hero */
+@utility glass-brand {
+  background: linear-gradient(160deg, rgb(31 78 121 / 0.88), rgb(16 40 63 / 0.82));
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid rgb(255 255 255 / 0.12);
+}
+/* translucent form field */
+@utility glass-input {
+  background-color: rgb(255 255 255 / 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+html, body, #root { height: 100%; }
+body {
+  @apply text-slate-800 antialiased;
+  background-color: #eef3f9;
+}
+/* soft animated colour field behind the glass */
+body::before {
+  content: "";
+  position: fixed;
+  inset: -10%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(40% 45% at 12% 18%, rgb(46 117 182 / 0.30), transparent 70%),
+    radial-gradient(35% 40% at 88% 12%, rgb(232 145 45 / 0.22), transparent 70%),
+    radial-gradient(45% 50% at 80% 85%, rgb(58 157 106 / 0.20), transparent 70%),
+    radial-gradient(40% 45% at 18% 90%, rgb(128 100 162 / 0.18), transparent 70%),
+    linear-gradient(180deg, #f4f8fc, #e9f0f8);
+  filter: blur(10px);
+  animation: bjas-drift 30s ease-in-out infinite alternate;
+}
+@keyframes bjas-drift {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(-2%, 2%, 0) scale(1.06); }
+}
+@media (prefers-reduced-motion: reduce) {
+  body::before { animation: none; }
+}
+/* browsers without backdrop-filter: fall back to solid panels for legibility */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass, .glass-strong, .glass-input { background-color: rgb(255 255 255 / 0.96); }
+}
+
+.prose-cms p { @apply mb-3 leading-relaxed; }
+.prose-cms { white-space: pre-line; }

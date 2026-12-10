@@ -1,0 +1,12 @@
+{
+  "source": "Sample OJS export",
+  "volumes": [
+    {
+      "volume": "1", "issue": "1", "year": 2016, "title": "BJAS Volume 1, Issue 1", "description": "Inaugural issue.",
+      "articles": [
+        { "articleCode": "BJAS-2016-001", "title": "Performance of Mithun crossbreds in eastern Bhutan", "section": "Research Article", "categories": ["Animal Breeding & Genetics"], "authors": [{ "name": "Tshering Dorji", "affiliation": "RLDC Kanglung" }], "keywords": ["mithun", "crossbreeding"], "abstract": "Growth and milk performance of Mithun crossbreds.", "pages": "1-9", "publishedAt": "2016-12-01" },
+        { "articleCode": "BJAS-2016-002", "title": "Record with an unknown category (will be flagged)", "section": "Research Article", "categories": ["Aquaponics"], "pages": "10-15", "publishedAt": "2016-12-01" }
+      ]
+    }
+  ]
+}

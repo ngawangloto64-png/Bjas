@@ -1,0 +1,695 @@
+// BJAS – Bhutan Journal of Animal Science
+// Online Journal & Research Management System
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────────── Identity & RBAC ─────────────────────────────
+
+model User {
+  id                  Int       @id @default(autoincrement())
+  isBhutanese         Boolean   @default(false)
+  cid                 String?   @unique
+  eid                 String?
+  email               String    @unique
+  alternativeEmail    String?
+  firstName           String?
+  middleName          String?
+  lastName            String?
+  name                String
+  country             String?
+  agency              String?
+  division            String?
+  designation         String?
+  affiliation         String?
+  academicQualification String?
+  highestQualification String?
+  qualification       String?
+  orcid               String?
+  contactCountryCode  String?
+  contactNumber       String?
+  image               String?
+  isPublicProfile     Boolean   @default(false)
+  identitySource      String    @default("MANUAL") // NDI | DCRC | ZEST | MANUAL
+  lockedFields        String[]  @default([])       // fields retrieved from NDI/ZESt – not editable
+  passwordHash        String?
+  mustChangePassword  Boolean   @default(true)
+  active              Boolean   @default(true)
+  failedLogins        Int       @default(0)
+  lockedUntil         DateTime?
+  lastLoginAt         DateTime?
+  migrated            Boolean   @default(false)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  roles               UserRole[]
+  specialisations     UserSpecialisation[]
+  notifications       Notification[]
+  otps                Otp[]
+  submittedManuscripts Manuscript[] @relation("ManuscriptSubmitter")
+  reviews             ReviewAssignment[]
+  proposals           Proposal[]
+  abstracts           Abstract[]
+}
+
+model Role {
+  id          Int      @id @default(autoincrement())
+  code        String   @unique
+  name        String
+  description String?
+  isSystem    Boolean  @default(false)
+  active      Boolean  @default(true)
+  users       UserRole[]
+  permissions RolePermission[]
+}
+
+model Permission {
+  id     Int    @id @default(autoincrement())
+  module String
+  action String // create | read | update | delete | approve | export
+  roles  RolePermission[]
+
+  @@unique([module, action])
+}
+
+model RolePermission {
+  roleId       Int
+  permissionId Int
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model UserRole {
+  userId Int
+  roleId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+}
+
+model UserSpecialisation {
+  userId     Int
+  categoryId Int
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category   MasterItem @relation(fields: [categoryId], references: [id])
+
+  @@id([userId, categoryId])
+}
+
+model RegistrationRequest {
+  id            Int       @id @default(autoincrement())
+  requestedRole String    // REVIEWER | AUTHOR
+  data          Json
+  email         String
+  cid           String?
+  status        String    @default("PENDING") // PENDING | APPROVED | REJECTED
+  remarks       String?
+  decidedById   Int?
+  decidedAt     DateTime?
+  createdAt     DateTime  @default(now())
+}
+
+model Otp {
+  id        Int      @id @default(autoincrement())
+  userId    Int?
+  email     String
+  purpose   String   // LOGIN | RESET | GUEST_SUBMISSION
+  codeHash  String
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([email, purpose])
+}
+
+// ───────────────────────────── Masters & Configuration ─────────────────────────────
+
+model MasterType {
+  id           Int          @id @default(autoincrement())
+  code         String       @unique
+  name         String
+  description  String?
+  parentTypeId Int?
+  parentType   MasterType?  @relation("MasterTypeHierarchy", fields: [parentTypeId], references: [id])
+  childTypes   MasterType[] @relation("MasterTypeHierarchy")
+  items        MasterItem[]
+}
+
+model MasterItem {
+  id        Int          @id @default(autoincrement())
+  typeId    Int
+  code      String
+  label     String
+  parentId  Int?
+  sortOrder Int          @default(0)
+  active    Boolean      @default(true)
+  archived  Boolean      @default(false)
+  meta      Json?
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  type      MasterType   @relation(fields: [typeId], references: [id])
+  parent    MasterItem?  @relation("MasterItemHierarchy", fields: [parentId], references: [id])
+  children  MasterItem[] @relation("MasterItemHierarchy")
+  specialists UserSpecialisation[]
+
+  @@unique([typeId, code])
+}
+
+model TatSetting {
+  id                 Int     @id @default(autoincrement())
+  key                String  @unique
+  module             String
+  stage              String
+  description        String?
+  workingDays        Int
+  reminderDaysBefore Int     @default(1)
+  lockOnExpiry       Boolean @default(false) // BR: "After the TAT is completed there should be no further actionable items"
+  escalateToRole     String?
+  active             Boolean @default(true)
+}
+
+model Holiday {
+  id   Int      @id @default(autoincrement())
+  date DateTime @unique @db.Date
+  name String
+}
+
+model SystemSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model EndorsementTemplate {
+  id                   Int      @id @default(autoincrement())
+  version              Int      @unique
+  paperSize            String   @default("A4")
+  paperOrientation     String   @default("portrait")
+  borderImage          String?
+  leftLogo             String?
+  rightLogo            String?
+  title                String
+  declarationStatement String
+  signatoryName        String
+  signatoryDesignation String?
+  signatureSeal        String?
+  signature            String?
+  isActive             Boolean  @default(true)
+  createdAt            DateTime @default(now())
+}
+
+// ───────────────────────────── Generic Workflow Engine ─────────────────────────────
+
+model WorkflowDefinition {
+  id          Int                  @id @default(autoincrement())
+  code        String               @unique // MANUSCRIPT | PROPOSAL | ABSTRACT
+  name        String
+  description String?
+  active      Boolean              @default(true)
+  states      WorkflowState[]
+  transitions WorkflowTransition[]
+}
+
+model WorkflowState {
+  id           Int                @id @default(autoincrement())
+  workflowId   Int
+  code         String
+  label        String
+  publicLabel  String?            // label shown to the author/applicant
+  assigneeRole String?            // role (or committee role) that owns the task in this state
+  tatKey       String?            // TatSetting.key
+  isInitial    Boolean            @default(false)
+  isFinal      Boolean            @default(false)
+  sortOrder    Int                @default(0)
+  workflow     WorkflowDefinition @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  @@unique([workflowId, code])
+}
+
+model WorkflowTransition {
+  id              Int                @id @default(autoincrement())
+  workflowId      Int
+  fromState       String
+  toState         String
+  action          String
+  label           String
+  allowedRoles    String[]           // global role codes or "committee:LRTC:MS", "owner", "assignee"
+  guards          String[]           @default([])
+  effects         String[]           @default([])
+  requiresRemarks Boolean            @default(false)
+  notifyTargets   String[]           @default([]) // owner | role:EIC | committee:LRTC:ALL | reviewers ...
+  emailTemplate   String?
+  sortOrder       Int                @default(0)
+  active          Boolean            @default(true)
+  workflow        WorkflowDefinition @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  @@unique([workflowId, fromState, action])
+}
+
+model WorkflowTask {
+  id               Int       @id @default(autoincrement())
+  entityType       String    // MANUSCRIPT | PROPOSAL | ABSTRACT | REVIEW
+  entityId         Int
+  state            String
+  assigneeRole     String?
+  assigneeUserId   Int?
+  claimedById      Int?
+  tatKey           String?
+  startedAt        DateTime  @default(now())
+  dueAt            DateTime?
+  reminderSentAt   DateTime?
+  overdueNotifiedAt DateTime?
+  closedAt         DateTime?
+  closedById       Int?
+  outcome          String?
+
+  @@index([entityType, entityId])
+  @@index([assigneeUserId, closedAt])
+  @@index([assigneeRole, closedAt])
+}
+
+model WorkflowHistory {
+  id         Int      @id @default(autoincrement())
+  entityType String
+  entityId   Int
+  fromState  String?
+  toState    String
+  action     String
+  actorId    Int?
+  actorRole  String?
+  remarks    String?
+  data       Json?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+}
+
+// ───────────────────────────── Journal: Manuscripts ─────────────────────────────
+
+model Manuscript {
+  id               Int       @id @default(autoincrement())
+  code             String    @unique
+  submitterId      Int?
+  submitter        User?     @relation("ManuscriptSubmitter", fields: [submitterId], references: [id])
+  authorInfo       Json      // corresponding author details captured at submission
+  isBhutanese      Boolean   @default(false)
+  sectionId        Int?
+  categoryIds      Int[]
+  title            String
+  subtitle         String?
+  abstract         String?
+  keywords         String[]
+  checklist        Json?
+  commentsToEditor String?
+  status           String    @default("DRAFT")
+  round            Int       @default(1)
+  revisionType     String?   // MAJOR | MINOR
+  handlingEditorId Int?      // EIC who claimed, or interim EIC
+  isInterimHandled Boolean   @default(false)
+  copyEditorIds    Int[]     @default([])
+  publisherIds     Int[]     @default([])
+  rejectionReasonId Int?
+  rejectionStage   String?   // SCREENING | REVIEW
+  publicationConsent String? // ACCEPTED | DECLINED
+  submittedAt      DateTime?
+  decidedAt        DateTime?
+  migrated         Boolean   @default(false)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  contributors     ManuscriptContributor[]
+  files            ManuscriptFile[]
+  reviews          ReviewAssignment[]
+  responses        AuthorResponse[]
+  article          Article?
+}
+
+model ManuscriptContributor {
+  id            Int        @id @default(autoincrement())
+  manuscriptId  Int
+  isBhutanese   Boolean    @default(false)
+  cid           String?
+  name          String
+  email         String
+  affiliation   String?
+  orcid         String?
+  isCorresponding Boolean  @default(false)
+  inBrowseList  Boolean    @default(true)
+  userId        Int?
+  sortOrder     Int        @default(0)
+  manuscript    Manuscript @relation(fields: [manuscriptId], references: [id], onDelete: Cascade)
+}
+
+model ManuscriptFile {
+  id           Int        @id @default(autoincrement())
+  manuscriptId Int
+  fileTypeId   Int?
+  fileTypeLabel String?
+  purpose      String     // SUBMISSION | BLINDED_FOR_REVIEW | REVIEWED | REVISION | FINAL | COPYEDITED | EIC_ANNOTATED
+  round        Int        @default(1)
+  path         String
+  originalName String
+  mimeType     String?
+  size         Int?
+  uploadedById Int?
+  uploadedRole String?
+  version      Int        @default(1)
+  createdAt    DateTime   @default(now())
+  manuscript   Manuscript @relation(fields: [manuscriptId], references: [id], onDelete: Cascade)
+}
+
+model ReviewAssignment {
+  id             Int        @id @default(autoincrement())
+  manuscriptId   Int
+  reviewerId     Int
+  round          Int        @default(1)
+  status         String     @default("ASSIGNED") // ASSIGNED | SUBMITTED | CANCELLED
+  alias          String     // "Reviewer 1" – shown to author instead of identity
+  eicRemarks     String?
+  comments       Json?      // section-wise comments
+  recommendation String?    // ACCEPT | MAJOR | MINOR | REJECT
+  reviewedFileId Int?
+  eicNotes       String?    // EIC remarks on this review forwarded to author
+  dueAt          DateTime?
+  submittedAt    DateTime?
+  createdAt      DateTime   @default(now())
+  manuscript     Manuscript @relation(fields: [manuscriptId], references: [id], onDelete: Cascade)
+  reviewer       User       @relation(fields: [reviewerId], references: [id])
+
+  @@unique([manuscriptId, reviewerId, round])
+}
+
+model AuthorResponse {
+  id           Int        @id @default(autoincrement())
+  manuscriptId Int
+  round        Int
+  responses    Json       // [{ reviewAlias, section, comment, response }]
+  createdAt    DateTime   @default(now())
+  manuscript   Manuscript @relation(fields: [manuscriptId], references: [id], onDelete: Cascade)
+}
+
+// ───────────────────────────── Publishing ─────────────────────────────
+
+model Volume {
+  id          Int       @id @default(autoincrement())
+  volume      String
+  issue       String
+  year        Int
+  title       String
+  description String
+  coverImage  String?
+  urlPath     String?   @unique
+  isCurrent   Boolean   @default(false)
+  isPublished Boolean   @default(false)
+  publishedAt DateTime?
+  migrated    Boolean   @default(false)
+  migrationBatch String?
+  createdAt   DateTime  @default(now())
+  articles    Article[]
+
+  @@unique([volume, issue])
+}
+
+model Article {
+  id            Int        @id @default(autoincrement())
+  articleCode   String     @unique
+  manuscriptId  Int?       @unique
+  manuscript    Manuscript? @relation(fields: [manuscriptId], references: [id])
+  volumeId      Int
+  volume        Volume     @relation(fields: [volumeId], references: [id])
+  title         String
+  sectionId     Int?
+  categoryIds   Int[]
+  authors       Json       // [{ name, affiliation, orcid, isCorresponding }]
+  keywords      String[]
+  abstract      String?
+  doi           String?
+  pdfPath       String?
+  coverImage    String?
+  pages         String
+  publishedAt   DateTime
+  views         Int        @default(0)
+  downloads     Int        @default(0)
+  migrated      Boolean    @default(false)
+  migrationBatch String?
+  createdAt     DateTime   @default(now())
+  citations     ArticleCitation[] @relation("CitingArticle")
+  citedBy       ArticleCitation[] @relation("CitedArticle")
+  stats         ArticleStat[]
+}
+
+model ArticleCitation {
+  id              Int      @id @default(autoincrement())
+  articleId       Int
+  styleId         Int?
+  rawText         String
+  formatted       String
+  fields          Json?
+  citedArticleId  Int?
+  article         Article  @relation("CitingArticle", fields: [articleId], references: [id], onDelete: Cascade)
+  citedArticle    Article? @relation("CitedArticle", fields: [citedArticleId], references: [id])
+  sortOrder       Int      @default(0)
+}
+
+model ArticleStat {
+  id        Int      @id @default(autoincrement())
+  articleId Int
+  type      String   // VIEW | DOWNLOAD
+  country   String?
+  ipHash    String?
+  createdAt DateTime @default(now())
+  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@index([articleId, type])
+}
+
+model VisitorLog {
+  id        Int      @id @default(autoincrement())
+  country   String?
+  path      String?
+  ipHash    String?
+  createdAt DateTime @default(now())
+}
+
+// ───────────────────────────── Research Proposals ─────────────────────────────
+
+model Proposal {
+  id                Int       @id @default(autoincrement())
+  code              String    @unique
+  submitterId       Int
+  submitter         User      @relation(fields: [submitterId], references: [id])
+  type              String    // INTERNAL | EXTERNAL
+  title             String
+  periodFrom        DateTime?
+  periodTo          DateTime?
+  thematicAreaIds   Int[]
+  researcher        Json?     // { cid, name, agency, designation, contact, email, timeEffort }
+  coResearchers     Json?     // [{ name, timeAllocation, email, contact }]
+  funding           Json?     // [{ fundingTypeId, donorName, currencyId, amount }]
+  totalFunding      Float     @default(0)
+  ethicalClearance  Boolean   @default(false)
+  ethicsTypes       String[]  @default([]) // ANIMAL | HUMAN
+  form3             Json?
+  materialTransfer  Boolean   @default(false)
+  aiUsed            Boolean   @default(false)
+  aiPercent         Float?
+  aiCategoryId      Int?
+  aiDeclaration     Boolean   @default(false)
+  status            String    @default("DRAFT")
+  version           Int       @default(1)
+  revisionReturnState String?
+  recommendation    String?
+  endorsementLetter Json?     // frozen snapshot of the template + data at approval
+  endorsedAt        DateTime?
+  submittedAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  files             ProposalFile[]
+  versions          ProposalVersion[]
+  committee         CommitteeMember[]
+}
+
+model ProposalFile {
+  id           Int      @id @default(autoincrement())
+  proposalId   Int
+  kind         String   // PROPOSAL | HUMAN_CLEARANCE | MTA | AUTHORITY_APPROVAL | REVISED_BY_COMMITTEE
+  version      Int      @default(1)
+  path         String
+  originalName String
+  mimeType     String?
+  size         Int?
+  uploadedById Int?
+  createdAt    DateTime @default(now())
+  proposal     Proposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+}
+
+model ProposalVersion {
+  id           Int      @id @default(autoincrement())
+  proposalId   Int
+  version      Int
+  snapshot     Json
+  uploadedById Int?
+  createdAt    DateTime @default(now())
+  proposal     Proposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+
+  @@unique([proposalId, version])
+}
+
+// Committee membership is generic: used by proposals (LRTC/LRAC) and abstracts (ABSTRACT)
+model CommitteeMember {
+  id         Int       @id @default(autoincrement())
+  entityType String    // PROPOSAL | ABSTRACT
+  entityId   Int
+  committee  String    // LRTC | LRAC | ABSTRACT
+  role       String    // CHAIR | MS | MEMBER
+  userId     Int
+  createdAt  DateTime  @default(now())
+  proposal   Proposal? @relation(fields: [proposalRef], references: [id], onDelete: Cascade)
+  proposalRef Int?
+  abstract   Abstract? @relation(fields: [abstractRef], references: [id], onDelete: Cascade)
+  abstractRef Int?
+
+  @@unique([entityType, entityId, committee, userId, role])
+  @@index([userId])
+}
+
+// ───────────────────────────── Events & Abstracts ─────────────────────────────
+
+model Event {
+  id                Int        @id @default(autoincrement())
+  code              String     @unique
+  eventTypeId       Int?
+  title             String
+  description       String
+  venue             String
+  eventFrom         DateTime
+  eventTo           DateTime
+  openDate          DateTime
+  closeDate         DateTime
+  screeningDeadline DateTime?
+  reviewDeadline    DateTime?
+  validityYears     Int        @default(3)
+  isPublished       Boolean    @default(false)
+  acceptedListPublished Boolean @default(false)
+  createdById       Int?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+  abstracts         Abstract[]
+}
+
+model Abstract {
+  id            Int       @id @default(autoincrement())
+  code          String    @unique
+  eventId       Int
+  event         Event     @relation(fields: [eventId], references: [id])
+  submitterId   Int
+  submitter     User      @relation(fields: [submitterId], references: [id])
+  authorInfo    Json
+  coAuthors     Json?
+  title         String
+  body          String?
+  categoryIds   Int[]
+  yearOfPublication Int
+  filePath      String?
+  fileName      String?
+  status        String    @default("DRAFT")
+  recommendation String?
+  submittedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  committee     CommitteeMember[]
+}
+
+// ───────────────────────────── Portal / CMS ─────────────────────────────
+
+model CmsPage {
+  id        Int      @id @default(autoincrement())
+  slug      String   @unique
+  title     String
+  content   String
+  sortOrder Int      @default(0)
+  published Boolean  @default(true)
+  updatedAt DateTime @updatedAt
+  updatedById Int?
+}
+
+model Announcement {
+  id          Int       @id @default(autoincrement())
+  type        String    // GENERAL | CALL_FOR_PAPERS | CALL_FOR_ABSTRACTS | CALL_FOR_PROPOSALS
+  title       String
+  body        String
+  eventId     Int?
+  publishFrom DateTime  @default(now())
+  publishTo   DateTime?
+  published   Boolean   @default(true)
+  createdById Int?
+  createdAt   DateTime  @default(now())
+}
+
+// ───────────────────────────── Notifications, Audit, Reports ─────────────────────────────
+
+model Notification {
+  id          Int       @id @default(autoincrement())
+  userId      Int?
+  email       String?
+  title       String
+  body        String
+  link        String?
+  read        Boolean   @default(false)
+  emailStatus String    @default("PENDING") // PENDING | SENT | FAILED | SKIPPED
+  emailError  String?
+  createdAt   DateTime  @default(now())
+  user        User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read])
+}
+
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  userId     Int?
+  role       String?
+  action     String
+  entityType String?
+  entityId   String?
+  before     Json?
+  after      Json?
+  meta       Json?
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+model ReportSchedule {
+  id         Int       @id @default(autoincrement())
+  reportCode String
+  roleCode   String    // role whose holders receive the report
+  frequency  String    // DAILY | WEEKLY | MONTHLY
+  format     String    @default("xlsx")
+  filters    Json?
+  active     Boolean   @default(true)
+  lastRunAt  DateTime?
+  createdById Int?
+  createdAt  DateTime  @default(now())
+}
+
+// ───────────────────────────── Data migration (BRD §7) ─────────────────────────────
+model MigrationBatch {
+  id        String   @id
+  source    String
+  status    String   // VALIDATED | LOADED | ROLLED_BACK | FAILED
+  summary   Json?
+  flagged   Json?    // records that failed validation – for manual review
+  createdAt DateTime @default(now())
+}

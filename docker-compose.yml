@@ -1,0 +1,24 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: bjas
+      POSTGRES_PASSWORD: bjas
+      POSTGRES_DB: bjas
+    volumes: [db:/var/lib/postgresql/data]
+  app:
+    build: .
+    depends_on: [db]
+    ports: ["4000:4000"]
+    environment:
+      DATABASE_URL: postgresql://bjas:bjas@db:5432/bjas?schema=public
+      CLIENT_URL: http://localhost:4000
+      JWT_SECRET: change-me-in-production
+      DEV_ECHO_OTP: "false"
+      NDI_MODE: mock
+      DCRC_MODE: mock
+      ZEST_MODE: mock
+    volumes: [uploads:/app/server/uploads]
+volumes:
+  db:
+  uploads:
