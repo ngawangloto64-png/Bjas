@@ -165,29 +165,87 @@ const JOURNEY = [
   [BookMarked, 'Copy editing', 'Proof-reading and final edits'],
   [CheckCircle2, 'Publication', 'Open access in the current issue'],
 ];
+// Prayer-flag (lungta) string: traditional colour order blue · white · red · green · yellow, repeating.
+// Only the step icon and text are printed – no mantras or sacred symbols – out of respect for the real flags.
+const LUNGTA = [
+  { bg: '#2563b8', ink: '#ffffff', hem: '#1a4a8c' }, // blue – sky / space
+  { bg: '#f4f0e4', ink: '#1f2937', hem: '#d9d2bf' }, // white – air / wind
+  { bg: '#c8332b', ink: '#ffffff', hem: '#9c241e' }, // red – fire
+  { bg: '#2e8b4e', ink: '#ffffff', hem: '#216b3b' }, // green – water
+  { bg: '#e9b923', ink: '#1f2937', hem: '#c4991a' }, // yellow – earth
+];
+const SAG = 34; // px the rope droops at its middle
+
+function PrayerFlag({ step, index, number }) {
+  const [Icon, title, text] = step;
+  const c = LUNGTA[index % LUNGTA.length];
+  return (
+    <div className="flex flex-col items-center">
+      {/* swinging part: tie loops + cloth, rotating from the rope */}
+      <div className="origin-top motion-safe:animate-[bjas-sway_4.5s_ease-in-out_infinite]" style={{ animationDelay: `${-index * 0.7}s` }}>
+        <div className="mx-auto flex w-[78%] justify-between" aria-hidden="true">
+          <span className="h-2.5 w-1 rounded-b-full bg-[#b98a2e]" /><span className="h-2.5 w-1 rounded-b-full bg-[#b98a2e]" />
+        </div>
+        <div data-keep-light className="relative w-[94px] overflow-hidden shadow-[0_14px_22px_-12px_rgba(0,0,0,0.55)] sm:w-[120px] lg:w-[128px]"
+          style={{ backgroundColor: c.bg, color: c.ink, clipPath: 'polygon(0 0,100% 0,100% 94%,94% 100%,86% 95%,77% 100%,68% 96%,58% 100%,49% 95%,40% 100%,31% 96%,22% 100%,13% 95%,5% 100%,0 95%)' }}>
+          {/* hem sleeve the rope runs through */}
+          <div className="h-3" style={{ backgroundColor: c.hem }} />
+          {/* woven cloth texture + soft light fold */}
+          <div className="pointer-events-none absolute inset-0 opacity-25 [background-image:repeating-linear-gradient(0deg,rgba(0,0,0,0.18)_0_1px,transparent_1px_3px),repeating-linear-gradient(90deg,rgba(255,255,255,0.18)_0_1px,transparent_1px_4px)]" />
+          <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(100deg,rgba(255,255,255,0.22),transparent_40%,rgba(0,0,0,0.12)_75%,transparent)]" />
+          <div className="relative flex flex-col items-center px-2 pb-5 pt-3 text-center">
+            <span className="text-[11px] font-bold tracking-widest opacity-80">{String(number).padStart(2, '0')}</span>
+            <span className="mt-1.5 flex h-9 w-9 sm:h-11 sm:w-11 items-center justify-center rounded-full border-2" style={{ borderColor: c.ink, opacity: 0.95 }}>
+              <Icon className="h-5 w-5" />
+            </span>
+            <span className="mt-2 text-[12px] font-semibold leading-tight sm:text-[13px]">{title}</span>
+          </div>
+        </div>
+      </div>
+      <p className="mt-3 max-w-[104px] text-center text-[11px] sm:max-w-[140px] sm:text-xs leading-snug text-slate-500">{text}</p>
+    </div>
+  );
+}
+
+// a rope with flags hanging along a quadratic sag; each flag sits on the curve
+function FlagString({ steps, startIndex = 0 }) {
+  const n = steps.length;
+  const ropeTop = 10;
+  return (
+    <div className="relative">
+      <svg viewBox={`0 0 100 ${ropeTop + SAG + 6}`} preserveAspectRatio="none" className="absolute inset-x-0 top-0 w-full" style={{ height: ropeTop + SAG + 6 }} aria-hidden="true">
+        {/* rope: two strands for a twisted-cord look */}
+        <path d={`M0 ${ropeTop} Q50 ${ropeTop + 2 * SAG} 100 ${ropeTop}`} fill="none" stroke="#a87a26" strokeWidth="3" vectorEffect="non-scaling-stroke" strokeLinecap="round" />
+        <path d={`M0 ${ropeTop} Q50 ${ropeTop + 2 * SAG} 100 ${ropeTop}`} fill="none" stroke="#e3b85c" strokeWidth="1.2" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <ol className="relative flex justify-around">
+        {steps.map((step, i) => {
+          const t = (i + 0.5) / n;
+          const y = ropeTop + 4 * SAG * t * (1 - t); // point on the quadratic curve
+          return (
+            <li key={step[1]} style={{ marginTop: y - 2 }}>
+              <PrayerFlag step={step} index={startIndex + i} number={startIndex + i + 1} />
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
 function SubmissionJourney() {
   return (
     <section className="glass overflow-hidden rounded-[30px] p-6 sm:p-8">
       <p className="text-xs font-semibold uppercase tracking-[0.2em] text-saffron-500">How it works</p>
       <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">Your manuscript's journey</h2>
-      <ol className="relative mt-7 grid gap-5 sm:grid-cols-3 lg:grid-cols-6">
-        {/* connector line (desktop) */}
-        <span aria-hidden="true" className="absolute left-[8%] right-[8%] top-7 hidden h-0.5 bg-gradient-to-r from-[#f39a6d] via-[#6d5dfc] to-[#3a9d6a] opacity-50 lg:block" />
-        {JOURNEY.map(([Icon, title, text], i) => (
-          <li key={title} className="relative flex gap-4 lg:flex-col lg:items-center lg:text-center">
-            <Tilt max={16} glare={false} className="shrink-0">
-              <span data-keep-light className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#1f4e79] to-[#6d5dfc] text-white shadow-[0_10px_24px_-8px_rgba(109,93,252,0.7)] ring-4 ring-white/70 [transform:translateZ(24px)]">
-                <Icon className="h-6 w-6" />
-                <span className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#e8912d] text-[11px] font-bold text-white ring-2 ring-white">{i + 1}</span>
-              </span>
-            </Tilt>
-            <div className="min-w-0">
-              <p className="font-semibold text-slate-900">{title}</p>
-              <p className="mt-0.5 text-sm text-slate-500">{text}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
+      <p className="mt-1 text-sm text-slate-500">Six steps from upload to publication – carried along like prayer flags in the wind.</p>
+      {/* desktop: one string of six flags */}
+      <div className="mt-6 hidden md:block"><FlagString steps={JOURNEY} /></div>
+      {/* phones: two strings of three */}
+      <div className="mt-6 space-y-6 md:hidden">
+        <FlagString steps={JOURNEY.slice(0, 3)} />
+        <FlagString steps={JOURNEY.slice(3)} startIndex={3} />
+      </div>
       <div className="mt-8 flex flex-wrap gap-3">
         <Link to="/submit" className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-b from-[#f7b24f] to-[#e8912d] px-5 py-3 font-semibold text-white shadow-[0_5px_0_#a85f12,0_12px_26px_-8px_rgba(232,145,45,0.8)] transition-all hover:-translate-y-0.5 active:translate-y-[5px] active:shadow-none">
           <Upload className="h-5 w-5" /> Upload manuscript

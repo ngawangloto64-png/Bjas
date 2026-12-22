@@ -74,9 +74,14 @@ body::before {
   0%, 100% { translate: 0 0; }
   50% { translate: 0 -10px; }
 }
+/* prayer-flag sway: rotate gently from the tie point on the rope */
+@keyframes bjas-sway {
+  0%, 100% { rotate: -2.5deg; }
+  50% { rotate: 3deg; }
+}
 @media (prefers-reduced-motion: reduce) {
   body::before { animation: none; }
-  [class*="bjas-float"] { animation: none !important; }
+  [class*="bjas-float"], [class*="bjas-sway"] { animation: none !important; }
 }
 /* browsers without backdrop-filter: fall back to solid panels for legibility */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
