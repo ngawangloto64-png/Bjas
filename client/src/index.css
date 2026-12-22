@@ -69,8 +69,14 @@ body::before {
   0% { transform: translate3d(0, 0, 0) scale(1); }
   100% { transform: translate3d(-2%, 2%, 0) scale(1.06); }
 }
+/* gentle hover-float for 3D hero elements */
+@keyframes bjas-float {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -10px; }
+}
 @media (prefers-reduced-motion: reduce) {
   body::before { animation: none; }
+  [class*="bjas-float"] { animation: none !important; }
 }
 /* browsers without backdrop-filter: fall back to solid panels for legibility */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
