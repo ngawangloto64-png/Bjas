@@ -1,9 +1,12 @@
-import { useParams } from 'react-router-dom';
+// Issue page: glass header with the issue as a 3D book (shared with the Archive shelf),
+// then the articles grouped by section.
+import { Link, useParams } from 'react-router-dom';
+import { ArrowLeft, BookOpen, CalendarDays, Star } from 'lucide-react';
 import { useApi } from '../../lib/hooks';
-import { publicImage } from '../../lib/api';
 import { fmtDate } from '../../lib/format';
-import { Badge, Empty, ErrorBox, PageHeader, Spinner } from '../../components/ui';
+import { Empty, ErrorBox, Spinner } from '../../components/ui';
 import { ArticleCard } from './Article';
+import { CoverBook, paletteFor } from './Archive';
 
 export default function Issue() {
   const { id } = useParams();
@@ -11,21 +14,38 @@ export default function Issue() {
   if (loading) return <Spinner />;
   if (error) return <ErrorBox error={error} />;
   const sections = v.articles.reduce((acc, a) => { (acc[a.section || 'Articles'] ||= []).push(a); return acc; }, {});
+  const [main, dark] = paletteFor(v);
   return (
-    <div>
-      <PageHeader back="/archive" title={v.title} subtitle={`Volume ${v.volume}, Issue ${v.issue} (${v.year}) · Published ${fmtDate(v.publishedAt)}`} />
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row">
-        {v.coverImage && <img src={publicImage(v.coverImage)} alt="" className="h-56 w-40 rounded object-cover shadow" />}
-        <div>
-          {v.isCurrent && <Badge tone="green">Current issue</Badge>}
-          <p className="mt-2 whitespace-pre-line text-slate-700">{v.description}</p>
+    <div className="space-y-8">
+      <Link to="/archive" className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-brand-600"><ArrowLeft className="h-4 w-4" /> Back to the archive</Link>
+
+      <header className="glass relative overflow-hidden rounded-[30px] p-6 sm:p-8">
+        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full opacity-30 blur-3xl" style={{ background: main }} aria-hidden="true" />
+        <div className="pointer-events-none absolute -bottom-24 left-10 h-56 w-56 rounded-full opacity-20 blur-3xl" style={{ background: dark }} aria-hidden="true" />
+        <div className="relative flex flex-col items-center gap-8 sm:flex-row sm:items-center">
+          <div className="shrink-0"><CoverBook v={v} /></div>
+          <div className="min-w-0 text-center sm:text-left">
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-saffron-500">Volume {v.volume} · Issue {v.issue} · {v.year}</p>
+            <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">{v.title}</h1>
+            {v.description && <p className="mt-3 max-w-2xl whitespace-pre-line text-slate-600">{v.description}</p>}
+            <div className="mt-5 flex flex-wrap justify-center gap-2 sm:justify-start">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/60 px-3 py-1.5 text-xs font-medium text-slate-700 ring-1 ring-slate-900/5"><BookOpen className="h-3.5 w-3.5" />{v.articles.length} article{v.articles.length === 1 ? '' : 's'}</span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/60 px-3 py-1.5 text-xs font-medium text-slate-700 ring-1 ring-slate-900/5"><CalendarDays className="h-3.5 w-3.5" />Published {fmtDate(v.publishedAt)}</span>
+              {v.isCurrent && <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-700"><Star className="h-3.5 w-3.5" />Current issue</span>}
+            </div>
+          </div>
         </div>
-      </div>
+      </header>
+
       {!v.articles.length && <Empty title="No articles in this issue" />}
-      <div className="space-y-6">
+      <div className="space-y-8">
         {Object.entries(sections).map(([s, list]) => (
-          <section key={s}>
-            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-brand-700">{s}</h2>
+          <section key={s} aria-labelledby={`sec-${s}`}>
+            <div className="mb-3 flex items-center gap-3">
+              <h2 id={`sec-${s}`} className="text-sm font-semibold uppercase tracking-[0.18em] text-brand-700">{s}</h2>
+              <span className="h-px flex-1 bg-gradient-to-r from-slate-300/80 to-transparent" />
+              <span className="text-xs text-slate-400">{list.length}</span>
+            </div>
             <div className="space-y-3">{list.map((a) => <ArticleCard key={a.id} a={a} />)}</div>
           </section>
         ))}
