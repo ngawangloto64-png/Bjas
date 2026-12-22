@@ -79,3 +79,95 @@ body::before {
 
 .prose-cms p { @apply mb-3 leading-relaxed; }
 .prose-cms { white-space: pre-line; }
+
+/* ── Dark theme ──────────────────────────────────────────────────────────────
+   Toggled by the `dark` class on <html> (see lib/theme.js). Instead of adding dark: variants to
+   every page, the neutral and tint palettes are re-mapped, so existing slate/brand/red/… classes
+   read correctly on dark glass. Saturated 500/600 shades (buttons, dots) are left unchanged.
+   Elements marked data-keep-light (the Bhutan NDI popup – its colours are fixed by the NDI UI
+   spec) keep their light appearance. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+.dark {
+  color-scheme: dark;
+  /* neutrals: inverted scale */
+  --color-slate-50: #161b26;
+  --color-slate-100: #1c2231;
+  --color-slate-200: #2a3244;
+  --color-slate-300: #3b4559;
+  --color-slate-400: #7d889c;
+  --color-slate-500: #9aa5b8;
+  --color-slate-600: #b5becd;
+  --color-slate-700: #ccd4e0;
+  --color-slate-800: #e3e8f0;
+  --color-slate-900: #f2f5f9;
+  --color-slate-950: #ffffff;
+  /* brand tints → deep blues; brand text shades handled below */
+  --color-brand-50: #13233a;
+  --color-brand-100: #1a3150;
+  --color-brand-200: #2a5482;
+  /* status tints: light backgrounds become dark tints, dark text becomes light text */
+  --color-red-50: #2b1517; --color-red-100: #3b1a1e; --color-red-200: #5e262b; --color-red-300: #7f3a3f; --color-red-700: #fca5a5; --color-red-800: #fecaca;
+  --color-emerald-50: #10261e; --color-emerald-100: #143427; --color-emerald-200: #1e4f3c; --color-emerald-300: #2c6b52; --color-emerald-700: #6ee7b7; --color-emerald-800: #a7f3d0;
+  --color-amber-50: #2a2112; --color-amber-100: #3a2c14; --color-amber-200: #5a4519; --color-amber-700: #fcd34d; --color-amber-800: #fde68a;
+  --color-blue-50: #12203a; --color-blue-100: #172a4a; --color-blue-200: #22406e; --color-blue-700: #93c5fd; --color-blue-800: #bfdbfe;
+  --color-violet-50: #1f1934; --color-violet-100: #2a2148; --color-violet-200: #3d3166; --color-violet-700: #c4b5fd; --color-violet-800: #ddd6fe;
+}
+
+.dark body { background-color: #07090f; }
+.dark body::before {
+  background:
+    radial-gradient(40% 45% at 12% 18%, rgb(64 92 255 / 0.20), transparent 70%),
+    radial-gradient(35% 40% at 88% 12%, rgb(232 145 45 / 0.10), transparent 70%),
+    radial-gradient(45% 50% at 80% 85%, rgb(46 160 120 / 0.10), transparent 70%),
+    radial-gradient(40% 45% at 18% 90%, rgb(140 110 255 / 0.14), transparent 70%),
+    linear-gradient(180deg, #0a0d15, #06080d);
+}
+
+/* glass, dark edition: smoked glass with a faint top highlight */
+.dark .glass {
+  background-color: rgb(22 27 38 / 0.62);
+  border-color: rgb(255 255 255 / 0.08);
+  box-shadow: 0 10px 36px -14px rgb(0 0 0 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.dark .glass-strong {
+  background-color: rgb(17 21 31 / 0.86);
+  border-color: rgb(255 255 255 / 0.09);
+  box-shadow: 0 24px 60px -20px rgb(0 0 0 / 0.8), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.dark .glass-brand {
+  background: linear-gradient(160deg, rgb(24 33 58 / 0.92), rgb(10 13 24 / 0.9));
+  border-color: rgb(140 150 255 / 0.14);
+  box-shadow: 0 0 40px -12px rgb(110 125 255 / 0.35);
+}
+.dark .glass-input { background-color: rgb(255 255 255 / 0.04); }
+.dark .glass-input:focus { background-color: rgb(255 255 255 / 0.07); }
+
+/* light surfaces (white at 30–100%) become subtle light-on-dark layers; hover states likewise */
+.dark :is([class~="bg-white"], [class~="bg-white/95"], [class~="bg-white/90"], [class~="bg-white/80"], [class~="bg-white/70"], [class~="bg-white/60"], [class~="bg-white/50"], [class~="bg-white/40"], [class~="bg-white/30"]):not([data-keep-light], [data-keep-light] *) {
+  background-color: rgb(255 255 255 / 0.05);
+}
+.dark :is([class~="hover:bg-white"], [class~="hover:bg-white/80"], [class~="hover:bg-white/70"], [class~="hover:bg-white/60"], [class~="hover:bg-white/50"]):hover:not([data-keep-light] *) {
+  background-color: rgb(255 255 255 / 0.08);
+}
+.dark [class~="focus:bg-white"]:focus { background-color: rgb(255 255 255 / 0.07); }
+
+/* brand-100/200 are re-mapped dark for backgrounds above, but as TEXT they sit on dark-blue
+   surfaces (sidebar, hero, top bar) and must keep their original light values */
+.dark [class~="text-brand-100"] { color: #d6e7f5; }
+.dark [class~="text-brand-200"] { color: #a9cdea; }
+
+/* brand-coloured text (links, headings) must be light on dark backgrounds */
+.dark :is([class~="text-brand-600"], [class~="text-brand-700"], [class~="text-brand-900"]):not([data-keep-light] *) { color: #8ec2f5; }
+.dark :is([class~="hover:text-brand-700"], [class~="hover:text-brand-600"]):hover { color: #b5d8fb; }
+
+/* charts: grid lines & axis text */
+.dark .recharts-cartesian-grid line { stroke: rgb(255 255 255 / 0.08); }
+.dark .recharts-text { fill: #9aa5b8; }
+.dark .recharts-default-tooltip { background-color: #161b26 !important; border-color: #2a3244 !important; }
+
+/* native form controls & scrollbars */
+.dark select option { background-color: #161b26; color: #e3e8f0; }
+.dark ::-webkit-scrollbar { width: 10px; height: 10px; }
+.dark ::-webkit-scrollbar-thumb { background: #2a3244; border-radius: 8px; }
+.dark ::-webkit-scrollbar-track { background: transparent; }

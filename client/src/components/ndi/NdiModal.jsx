@@ -34,7 +34,7 @@ function StoreBadge({ href, store }) {
  * Creates an NDI proof request when opened, renders it as a QR code (with the NDI logo) and a wallet
  * deep link, and polls the API until the presentation is verified, rejected or expired.
  */
-export default function NdiModal({ open, onClose, onVerified }) {
+export default function NdiModal({ open, onClose, onVerified, purpose = 'login' }) {
   const [req, setReq] = useState(null);
   const [qr, setQr] = useState(null);
   const [status, setStatus] = useState('IDLE');
@@ -49,7 +49,7 @@ export default function NdiModal({ open, onClose, onVerified }) {
   const start = async () => {
     stop(); setError(null); setStatus('LOADING'); setQr(null);
     try {
-      const r = await api.post('/auth/ndi/start');
+      const r = await api.post('/auth/ndi/start', { purpose });
       setReq(r);
       setQr(await QRCode.toDataURL(r.qr || r.deepLink, { errorCorrectionLevel: 'H', margin: 0, width: 400, color: { dark: '#000000', light: '#FFFFFF' } }));
       setStatus('PENDING');
@@ -59,7 +59,12 @@ export default function NdiModal({ open, onClose, onVerified }) {
           if (s.status === 'PENDING') return;
           stop(); setStatus(s.status);
           if (s.status === 'VERIFIED') setTimeout(() => done.current(s), 600);
-          else if (s.status === 'REJECTED') setError('Verification was declined or the CID could not be verified.');
+          else if (s.status === 'REJECTED') setError({
+            DECLINED: 'The request was declined in the Bhutan NDI wallet.',
+            NOT_VERIFIED: 'Bhutan NDI could not verify the shared credential.',
+            BLOCKED: 'Bhutan NDI blocked this request for this service. Please contact support.',
+            MISSING_CID: 'Your Foundational ID (ID Number) was not shared. Please try again.',
+          }[s.reason] || 'Verification was declined or the CID could not be verified.');
         } catch (e) { stop(); setStatus('ERROR'); setError(e.message); }
       }, 2000);
     } catch (e) { setStatus('ERROR'); setError(e.message); }
@@ -83,7 +88,7 @@ export default function NdiModal({ open, onClose, onVerified }) {
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4 backdrop-blur-sm sm:items-center" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
       <div className="flex w-full max-w-[590px] flex-col items-center gap-4">
-        <div role="dialog" aria-modal="true" aria-labelledby="ndi-title" className="relative w-full rounded-3xl px-6 py-[30px] text-center shadow-2xl" style={{ backgroundColor: NDI.popupBg, fontFamily: 'Inter, ui-sans-serif, system-ui, sans-serif' }}>
+        <div data-keep-light role="dialog" aria-modal="true" aria-labelledby="ndi-title" className="relative w-full rounded-3xl px-6 py-[30px] text-center shadow-2xl" style={{ backgroundColor: NDI.popupBg, fontFamily: 'Inter, ui-sans-serif, system-ui, sans-serif' }}>
           <button type="button" onClick={onClose} className="absolute right-4 top-4 rounded-full p-1.5 text-neutral-400 transition hover:bg-neutral-200 hover:text-neutral-700" aria-label="Close"><X className="h-5 w-5" /></button>
 
           <div className="flex flex-col items-center gap-[30px]">

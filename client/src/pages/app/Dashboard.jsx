@@ -6,6 +6,7 @@ import { ROLE_LABELS, fmtDateTime } from '../../lib/format';
 import { Badge, Button, Card, Empty, ErrorBox, PageHeader, Spinner, Tabs, cx } from '../../components/ui';
 import { ChartView, DueChip } from '../../components/workflow';
 import { useState } from 'react';
+import GlassDashboard from './GlassDashboard';
 
 const toneCls = {
   info: 'border-l-brand-500', warn: 'border-l-amber-500', danger: 'border-l-red-500', undefined: 'border-l-slate-300',
@@ -13,7 +14,7 @@ const toneCls = {
 
 function StatCard({ c }) {
   const body = (
-    <div className={cx('h-full rounded-lg border border-slate-200 border-l-4 bg-white px-4 py-3 shadow-sm', toneCls[c.tone], c.link && 'transition hover:shadow-md')}>
+    <div className={cx('glass h-full rounded-2xl border-l-4 px-4 py-3', toneCls[c.tone], c.link && 'transition hover:-translate-y-0.5')}>
       <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{c.label}</p>
       <p className="mt-1 text-2xl font-semibold text-slate-900">{c.value ?? '—'}</p>
     </div>
@@ -25,10 +26,10 @@ function TaskList({ items, empty }) {
   const nav = useNavigate();
   if (!items.length) return <Empty title={empty} />;
   return (
-    <ul className="divide-y divide-slate-100 glass rounded-2xl">
+    <ul className="space-y-2">
       {items.map((t) => (
         <li key={t.id}>
-          <button type="button" onClick={() => nav(t.link)} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-left hover:bg-brand-50/50">
+          <button type="button" onClick={() => nav(t.link)} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-white/60 px-4 py-3 text-left ring-1 ring-slate-900/5 transition hover:bg-white/80">
             <Badge tone="purple">{t.module}</Badge>
             <span className="font-mono text-xs text-slate-500">{t.code}</span>
             <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-800">{t.title}</span>
@@ -73,6 +74,43 @@ export default function Dashboard() {
   if (loading && !data) return <Spinner />;
   const tasks = data?.tasks || { pending: [], approaching: [], overdue: [] };
   const hasTasks = tasks.pending.length || ['AUTHOR', 'EIC', 'EDITORIAL_BOARD', 'REVIEWER', 'COPY_EDITOR', 'PUBLISHER', 'MEMBER_SECRETARY', 'LRAC_MEMBER_SECRETARY', 'COMMITTEE_MEMBER', 'ABSTRACT_MANAGER', 'ABSTRACT_COMMITTEE'].includes(activeRole);
+
+  // every role: glass dashboard (hero, calendar, KPI cards) + work queue + role widgets
+  if (data?.insights) {
+    const h = data.insights.hero;
+    const attention = activeRole === 'SYSTEM_ADMIN' ? h.pendingRequests + h.overdue + h.stalled + tasks.pending.length : tasks.pending.length;
+    return (
+      <div className="space-y-6">
+        <ErrorBox error={error} />
+        <GlassDashboard insights={data.insights} attention={attention} loading={loading} onRefresh={reload}>
+          {activeRole !== 'SYSTEM_ADMIN' && !!data.cards?.length && (
+            <section>
+              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">At a glance</h2>
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+                {data.cards.map((c) => <StatCard key={c.label} c={c} />)}
+              </div>
+            </section>
+          )}
+          {hasTasks ? (
+            <section className="glass rounded-[28px] p-5">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-base font-semibold text-slate-900">My work queue</h2>
+                <Tabs value={tab} onChange={setTab} tabs={[{ value: 'pending', label: 'Pending', count: tasks.pending.length }, { value: 'approaching', label: 'Approaching TAT', count: tasks.approaching.length }, { value: 'overdue', label: 'Overdue', count: tasks.overdue.length }]} />
+              </div>
+              <TaskList items={tasks[tab]} empty={{ pending: 'No items pending your action', approaching: 'No items approaching their deadline', overdue: 'No overdue items' }[tab]} />
+            </section>
+          ) : null}
+          {!!data.widgets?.length && (
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+              {data.widgets.map((w) => <Widget key={w.title} w={w} />)}
+            </div>
+          )}
+          <p className="text-right text-xs text-slate-400">Live data · last refreshed {fmtDateTime(data.refreshedAt)}</p>
+        </GlassDashboard>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -87,21 +125,13 @@ export default function Dashboard() {
         </div>
       )}
       {hasTasks ? (
-        <section>
-          <div className="mb-3 grid gap-3 sm:grid-cols-3">
-            {[['pending', 'Pending my action', ListTodo, 'text-brand-700'], ['approaching', 'Approaching TAT', Clock, 'text-amber-600'], ['overdue', 'Overdue', AlertTriangle, 'text-red-600']].map(([k, l, Icon, c]) => (
-              <button key={k} type="button" onClick={() => setTab(k)} className={cx('flex items-center gap-3 rounded-lg border bg-white px-4 py-3 text-left shadow-sm', tab === k ? 'border-brand-500 ring-1 ring-brand-500' : 'border-slate-200')}>
-                <Icon className={cx('h-6 w-6', c)} />
-                <div><p className="text-xs uppercase text-slate-500">{l}</p><p className="text-xl font-semibold">{tasks[k].length}</p></div>
-              </button>
-            ))}
-          </div>
+        <section className="glass rounded-[28px] p-5">
           <Tabs value={tab} onChange={setTab} tabs={[{ value: 'pending', label: 'Pending', count: tasks.pending.length }, { value: 'approaching', label: 'Approaching TAT', count: tasks.approaching.length }, { value: 'overdue', label: 'Overdue', count: tasks.overdue.length }]} />
           <TaskList items={tasks[tab]} empty={{ pending: 'No items pending your action', approaching: 'No items approaching their deadline', overdue: 'No overdue items' }[tab]} />
         </section>
       ) : null}
       {!!data?.widgets?.length && (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           {data.widgets.map((w) => <Widget key={w.title} w={w} />)}
         </div>
       )}

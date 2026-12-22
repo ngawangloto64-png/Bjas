@@ -1,6 +1,6 @@
 /* Domain components shared across modules: workflow action bar, identity block, charts, due-date chip. */
 import { useRef, useState } from 'react';
-import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Cell, Label, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Clock, Download, Search } from 'lucide-react';
 import { api, session } from '../lib/api';
 import { daysLeft, fmtDate } from '../lib/format';
@@ -148,16 +148,29 @@ export function ChartView({ chart, height = 260, onDrill, exportName, onExport }
   };
   if (!data.length) return <div className="flex h-40 items-center justify-center rounded-xl border border-dashed border-slate-300/80 bg-white/30 text-sm text-slate-400">No data for the selected filters</div>;
   const click = (d) => d?.filter && onDrill?.(d.filter, d.name);
+  const pieTotal = data.reduce((t, d) => t + (Number(d.value) || 0), 0);
   return (
     <div>
       <div ref={ref} style={{ height }}>
         <ResponsiveContainer width="100%" height="100%">
           {chart.type === 'pie' ? (
             <PieChart>
-              <Pie data={data} dataKey="value" nameKey="name" outerRadius="72%" innerRadius="42%" paddingAngle={data.length > 1 ? 2 : 0} stroke={data.length > 1 ? "#fff" : "none"} labelLine={false} label={({ value, percent }) => `${value} (${Math.round(percent * 100)}%)`} onClick={(d) => click(d?.payload || d)} cursor={onDrill ? 'pointer' : undefined}>
+              {/* numbers live in the centre (total) and the legend (name · count · %), never outside the ring,
+                  so nothing can be clipped by the card edge */}
+              <Pie data={data} dataKey="value" nameKey="name" outerRadius="80%" innerRadius="52%" paddingAngle={data.length > 1 ? 2 : 0} stroke={data.length > 1 ? '#fff' : 'none'} onClick={(d) => click(d?.payload || d)} cursor={onDrill ? 'pointer' : undefined}>
                 {data.map((d, i) => <Cell key={d.name} fill={PALETTE[i % PALETTE.length]} />)}
+                <Label position="center" content={({ viewBox }) => (
+                  <text x={viewBox.cx} y={viewBox.cy} textAnchor="middle" dominantBaseline="central">
+                    <tspan x={viewBox.cx} dy="-0.35em" className="fill-slate-900" style={{ fontSize: 20, fontWeight: 600 }}>{pieTotal.toLocaleString()}</tspan>
+                    <tspan x={viewBox.cx} dy="1.5em" className="fill-slate-500" style={{ fontSize: 11 }}>total</tspan>
+                  </text>
+                )} />
               </Pie>
-              <Tooltip /><Legend wrapperStyle={{ fontSize: 12 }} />
+              <Tooltip formatter={(v, n) => [`${v} (${pieTotal ? Math.round((v / pieTotal) * 100) : 0}%)`, n]} />
+              <Legend wrapperStyle={{ fontSize: 12 }} formatter={(name, entry) => {
+                const v = entry?.payload?.value ?? 0;
+                return <span className="text-slate-600">{name} · <strong className="text-slate-800">{v}</strong> ({pieTotal ? Math.round((v / pieTotal) * 100) : 0}%)</span>;
+              }} />
             </PieChart>
           ) : (
             <BarChart data={data} margin={{ top: 8, right: 8, left: -12, bottom: 40 }}>

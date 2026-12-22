@@ -90,7 +90,7 @@ router.post('/login/verify', strict, ah(async (req, res) => {
 }));
 
 // ── Bhutan NDI ───────────────────────────────────────────────────────────────
-router.post('/ndi/start', ah(async (_req, res) => res.json(await ndi.createProofRequest())));
+router.post('/ndi/start', ah(async (req, res) => res.json(await ndi.createProofRequest({ purpose: req.body?.purpose === 'ekyc' ? 'ekyc' : 'login' }))));
 
 router.post('/ndi/mock-fulfil', strict, ah(async (req, res) => {
   if (config.ndiMode !== 'mock') throw new HttpError(404, 'Not found');
@@ -107,9 +107,9 @@ router.post('/ndi/webhook', ah(async (req, res) => {
 }));
 
 router.get('/ndi/status/:threadId', ah(async (req, res) => {
-  const p = ndi.getStatus(req.params.threadId);
+  const p = await ndi.getStatus(req.params.threadId);
   if (!p) return res.json({ status: 'EXPIRED' });
-  if (p.status !== 'VERIFIED') return res.json({ status: p.status });
+  if (p.status !== 'VERIFIED') return res.json({ status: p.status, reason: p.reason });
   ndi.consume(req.params.threadId);
   const { cid, name } = p.attributes;
   const user = await prisma.user.findUnique({ where: { cid } });
@@ -174,7 +174,7 @@ router.post('/register-request', strict, ah(async (req, res) => {
   const requestedRole = d.requestedRole === 'REVIEWER' ? 'REVIEWER' : 'AUTHOR';
   const email = String(d.email || '').trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw bad('Enter a valid email');
-  if (d.isBhutanese && !/^\d{11}$/.test(String(d.cid || ''))) throw bad('Enter a valid 11-digit CID');
+  if (d.isBhutanese && !d.ndiToken && !/^\d{11}$/.test(String(d.cid || ''))) throw bad('Enter a valid 11-digit CID');
   if (!d.isBhutanese && (!d.firstName || !d.lastName || !d.country || !d.affiliation)) throw bad('Fill in all mandatory fields');
   if (requestedRole === 'REVIEWER' && !(d.specialisationIds || []).length) throw bad('Select at least one area of specialisation');
   const message = { message: 'Your request has been received. You will be notified by email once it has been verified.' };
@@ -187,13 +187,19 @@ router.post('/register-request', strict, ah(async (req, res) => {
   const dup = await prisma.registrationRequest.findFirst({ where: { status: 'PENDING', OR: [{ email }, ...(d.isBhutanese ? [{ cid: String(d.cid) }] : [])] } });
   if (dup) return res.json(message);
   let identity = {};
-  if (d.isBhutanese) {
+  let ndiClaim = null;
+  if (d.ndiToken) { try { ndiClaim = jwt.verify(String(d.ndiToken), config.jwtSecret).ndi; } catch { ndiClaim = null; } }
+  if (d.isBhutanese && ndiClaim?.cid && ndiClaim.cid === String(d.cid)) {
+    // identity verified by Bhutan NDI (CID + name from the Foundational ID credential)
+    const emp = await fetchEmployee(String(d.cid)).catch(() => null);
+    identity = { name: ndiClaim.name, country: 'Bhutan', identitySource: 'NDI', ...(emp || {}) };
+  } else if (d.isBhutanese) {
     const citizen = await fetchCitizen(String(d.cid));
     if (!citizen) return res.json(message); // avoid CID enumeration
     const emp = await fetchEmployee(String(d.cid)).catch(() => null);
     identity = { name: citizen.name, country: 'Bhutan', ...(emp || {}) };
   }
-  const data = { ...d, ...identity, email, password: undefined };
+  const data = { ...d, ...identity, email, password: undefined, ndiToken: undefined };
   await prisma.registrationRequest.create({ data: { requestedRole, data, email, cid: d.isBhutanese ? String(d.cid) : null } });
   const { notifyRole } = require('../lib/notify');
   await notifyRole('EIC', { title: 'New registration request', body: `A ${requestedRole.toLowerCase()} registration request from ${data.name || `${d.firstName} ${d.lastName}`} is awaiting verification.`, link: '/app/admin/registration-requests' });

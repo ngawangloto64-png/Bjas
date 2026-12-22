@@ -5,6 +5,7 @@ import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { cx } from '../components/ui';
 import PortalSidebar from '../components/PortalSidebar';
+import ThemeToggle from '../components/ThemeToggle';
 
 const NAV = [
   ['/', 'Current Issue'], ['/archive', 'Archive'], ['/search', 'Search'], ['/announcements', 'Announcements'],
@@ -35,6 +36,7 @@ export default function PublicLayout() {
             </div>
           </Link>
           <div className="ml-auto flex items-center gap-2">
+            <ThemeToggle />
             <Link to="/submit" className="hidden items-center gap-2 rounded-xl bg-gradient-to-b from-saffron-400 to-saffron-500 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-saffron-500/30 transition hover:brightness-105 sm:inline-flex"><Upload className="h-4 w-4" />Upload Manuscript</Link>
             <button className="rounded p-2 lg:hidden" onClick={() => setOpen((o) => !o)} aria-label="Menu">{open ? <X /> : <Menu />}</button>
           </div>

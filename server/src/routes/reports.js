@@ -7,6 +7,7 @@ const { addWorkingDays } = require('../lib/workingDays');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { reportsForRole, runReport } = require('../services/reports');
 const { exportReport } = require('../services/exporter');
+const { roleInsights } = require('../services/roleInsights');
 
 const router = express.Router();
 
@@ -244,6 +245,7 @@ const WIDGETS = {
       prisma.auditLog.count({ where: { action: 'LOGIN_FAILED', createdAt: { gte: since } } }),
     ]);
     return {
+      insights: await adminInsights({ users, active, regs, overdue, stalled }),
       cards: [card('Users (active)', `${active} / ${users}`, '/app/admin/users'), card('Pending user requests', regs, '/app/admin/registration-requests', 'warn'), card('Overdue records', overdue.reduce((a, b) => a + b._count, 0), null, 'danger'), card('Stalled > 30 days', stalled, null, 'warn'), card('Logins (7 days)', logins, '/app/admin/audit?q=LOGIN'), card('Failed logins (7 days)', failed, '/app/admin/audit?q=LOGIN_FAILED', failed ? 'danger' : undefined)],
       widgets: [
         { title: 'Notification health (7 days)', type: 'chart', chart: { type: 'pie', data: notif.map((n) => ({ name: n.emailStatus, value: n._count })) } },
@@ -253,12 +255,104 @@ const WIDGETS = {
     };
   },
 };
+// ── System Admin "glass" dashboard data: hero, KPI trends (14 days), active users, this week ──
+const DAY = 86400000;
+function dailySeries(dates, days = 14) {
+  const start = new Date(); start.setHours(0, 0, 0, 0);
+  const first = start.getTime() - (days - 1) * DAY;
+  const out = Array(days).fill(0);
+  for (const d of dates) { const i = Math.floor((new Date(d).getTime() - first) / DAY); if (i >= 0 && i < days) out[i] += 1; }
+  return out;
+}
+const sum = (a) => a.reduce((x, y) => x + y, 0);
+function weekChange(series) {
+  const cur = sum(series.slice(-7)); const prev = sum(series.slice(-14, -7));
+  if (!prev) return cur ? 100 : 0;
+  return Math.round(((cur - prev) / prev) * 100);
+}
+
+async function adminInsights({ users, active, regs, overdue, stalled }) {
+  const since14 = new Date(Date.now() - 14 * DAY);
+  const weekEnd = new Date(Date.now() + 7 * DAY);
+  const [logins, ms, pr, ab, notes, openTasks, dueSoon, recentLogins, events, holidays] = await Promise.all([
+    prisma.auditLog.findMany({ where: { action: 'LOGIN', createdAt: { gte: since14 } }, select: { createdAt: true } }),
+    prisma.manuscript.findMany({ where: { submittedAt: { gte: since14 } }, select: { submittedAt: true } }),
+    prisma.proposal.findMany({ where: { submittedAt: { gte: since14 } }, select: { submittedAt: true } }),
+    prisma.abstract.findMany({ where: { submittedAt: { gte: since14 } }, select: { submittedAt: true } }),
+    prisma.notification.findMany({ where: { createdAt: { gte: since14 } }, select: { createdAt: true, emailStatus: true } }),
+    prisma.workflowTask.count({ where: { closedAt: null } }),
+    prisma.workflowTask.findMany({ where: { closedAt: null, dueAt: { lte: weekEnd } }, orderBy: { dueAt: 'asc' }, take: 6 }),
+    prisma.auditLog.findMany({ where: { action: 'LOGIN', userId: { not: null } }, orderBy: { createdAt: 'desc' }, take: 60, select: { userId: true } }),
+    prisma.event.findMany({ where: { isPublished: true, OR: [{ closeDate: { gte: new Date(), lte: weekEnd } }, { eventFrom: { gte: new Date(), lte: weekEnd } }] } }),
+    prisma.holiday.findMany({ where: { date: { gte: new Date(new Date().setHours(0, 0, 0, 0)), lte: weekEnd } } }),
+  ]);
+  const overdueTotal = overdue.reduce((a, b) => a + b._count, 0);
+  const loginSeries = dailySeries(logins.map((l) => l.createdAt));
+  const subSeries = dailySeries([...ms, ...pr, ...ab].map((x) => x.submittedAt));
+  const noteSeries = dailySeries(notes.map((n) => n.createdAt));
+  const delivered = notes.filter((n) => n.emailStatus === 'SENT').length;
+  const failed = notes.filter((n) => n.emailStatus === 'FAILED').length;
+  const deliveryRate = delivered + failed ? Math.round((delivered / (delivered + failed)) * 1000) / 10 : 100;
+
+  const ids = [...new Set(recentLogins.map((l) => l.userId))].slice(0, 6);
+  const recent = ids.length ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, image: true } }) : [];
+  const taskItems = await describeTasks(dueSoon);
+
+  const onTrackPct = openTasks ? Math.round(((openTasks - overdueTotal) / openTasks) * 100) : 100;
+  const healthy = overdueTotal === 0 && stalled === 0;
+  const subs7 = sum(subSeries.slice(-7));
+  return {
+    role: 'SYSTEM_ADMIN', roleLabel: 'System Admin',
+    people: ids.map((id) => recent.find((u) => u.id === id)).filter(Boolean),
+    hero: {
+      badge: `System health · ${active} users active`,
+      title: healthy ? { lead: 'Your system is on a', em: 'roll', tail: 'this week' } : { lead: `${overdueTotal + stalled} records need`, em: 'attention', tail: 'today' },
+      text: `${onTrackPct}% of open workflow tasks are on schedule and ${subs7} new submission${subs7 === 1 ? '' : 's'} arrived this week.`,
+      stats: [[openTasks, 'open tasks'], [regs, 'user requests'], [overdueTotal, 'overdue']],
+      ringPct: onTrackPct, ringLabel: 'on track',
+      onTrackPct,
+      openTasks, overdue: overdueTotal, stalled, pendingRequests: regs,
+      activeUsers: active, totalUsers: users,
+      submissionsThisWeek: sum(subSeries.slice(-7)),
+    },
+    recentUsers: ids.map((id) => recent.find((u) => u.id === id)).filter(Boolean),
+    kpis: [
+      { key: 'users', label: 'Active users', value: active, sub: `${users} registered · ${regs} pending`, series: loginSeries, change: weekChange(loginSeries), link: '/app/admin/users' },
+      { key: 'submissions', label: 'New submissions', value: sum(subSeries.slice(-7)), sub: 'manuscripts, proposals & abstracts · 7 days', series: subSeries, change: weekChange(subSeries), link: '/app/reports' },
+      { key: 'overdue', label: 'Overdue records', value: overdueTotal, sub: `${stalled} stalled > 30 days`, series: null, change: null, accent: true, link: '/app/admin/audit' },
+      { key: 'delivery', label: 'Notification delivery', value: `${deliveryRate}%`, sub: `${sum(noteSeries.slice(-7))} sent this week · ${failed} failed`, series: noteSeries, change: weekChange(noteSeries), link: '/app/admin/audit' },
+    ],
+    schedule: [
+      ...taskItems.map((t) => ({ at: t.dueAt, title: `${t.code} – ${t.stage}`, sub: t.title, link: t.link, kind: t.dueAt && new Date(t.dueAt) < new Date() ? 'overdue' : 'due' })),
+      ...events.flatMap((e) => [
+        e.closeDate >= new Date() && e.closeDate <= weekEnd ? { at: e.closeDate, title: 'Abstract deadline', sub: e.title, link: '/app/events', kind: 'deadline' } : null,
+        e.eventFrom >= new Date() && e.eventFrom <= weekEnd ? { at: e.eventFrom, title: e.title, sub: e.venue, link: '/app/events', kind: 'event' } : null,
+      ]).filter(Boolean),
+      ...holidays.map((h) => ({ at: h.date, title: h.name, sub: 'Government holiday', kind: 'holiday' })),
+    ].sort((a, b) => new Date(a.at) - new Date(b.at)).slice(0, 6),
+  };
+}
+
 WIDGETS.WEB_MANAGER = async () => ({ cards: [card('CMS pages', await prisma.cmsPage.count(), '/app/admin/cms'), card('Announcements', await prisma.announcement.count(), '/app/admin/cms')], widgets: [] });
 
+// small counters for the navigation rail badges (role-aware, cheap)
+router.get('/nav-badges', requireAuth, ah(async (req, res) => {
+  const role = req.activeRole;
+  const [tasks, unread, regs, reviews] = await Promise.all([
+    myTasks(req).then((t) => t.length).catch(() => 0),
+    prisma.notification.count({ where: { userId: req.user.id, read: false } }),
+    ['EIC', 'SYSTEM_ADMIN'].includes(role) ? prisma.registrationRequest.count({ where: { status: 'PENDING' } }) : 0,
+    role === 'REVIEWER' ? prisma.reviewAssignment.count({ where: { reviewerId: req.user.id, status: 'ASSIGNED' } }) : 0,
+  ]);
+  res.json({ '/app': tasks, '/app/admin/registration-requests': regs, '/app/reviews': reviews, unread });
+}));
+
 router.get('/dashboard', requireAuth, ah(async (req, res) => {
-  const tasks = await myTasks(req);
+  const tasks = await bucketTasks(await myTasks(req));
   const widgets = WIDGETS[req.activeRole] ? await WIDGETS[req.activeRole](req) : { cards: [], widgets: [] };
-  res.json({ role: req.activeRole, refreshedAt: new Date(), tasks: await bucketTasks(tasks), ...widgets });
+  // glass-dashboard data: admin has its own system-wide insights, every other role gets role insights
+  if (!widgets.insights) widgets.insights = await roleInsights(req, tasks);
+  res.json({ role: req.activeRole, refreshedAt: new Date(), tasks, ...widgets });
 }));
 
 // ── reports ──────────────────────────────────────────────────────────────────

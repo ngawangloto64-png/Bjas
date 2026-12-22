@@ -11,13 +11,13 @@ import NdiModal from '../../components/ndi/NdiModal';
  * Bhutan NDI entry point: the spec-compliant "Login with Bhutan NDI" button, which opens the
  * NDI QR/deep-link popup. Calls onVerified(statusResponse) once the wallet presentation is verified.
  */
-export function NdiPanel({ onVerified, purpose = 'sign in', label = 'Login with Bhutan NDI', showHint = true }) {
+export function NdiPanel({ onVerified, purpose = 'sign in', label = 'Login with Bhutan NDI', showHint = true, ndiPurpose = 'login' }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="flex flex-col items-center gap-2">
       <NdiButton label={label} onClick={() => setOpen(true)} />
       {showHint && <p className="text-center text-xs text-slate-500">Use the Bhutan National Digital Identity (Bhutan NDI) wallet to {purpose}. Your CID and name are shared securely from your verified digital identity.</p>}
-      <NdiModal open={open} onClose={() => setOpen(false)} onVerified={(s) => { setOpen(false); onVerified(s); }} />
+      <NdiModal open={open} purpose={ndiPurpose} onClose={() => setOpen(false)} onVerified={(s) => { setOpen(false); onVerified(s); }} />
     </div>
   );
 }

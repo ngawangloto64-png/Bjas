@@ -26,7 +26,7 @@ export default function Register() {
       agency: id.agency || '', division: id.division, designation: id.designation, academicQualification: id.academicQualification || '',
       contactCountryCode: cur.contactCountryCode || '+975', identitySource: 'NDI', lockedFields: ['cid', 'name', 'country', ...fromZest],
     }));
-    setNdi({ identity: id });
+    setNdi({ identity: id, token: s.guestToken });
   };
   const categories = useMaster('CATEGORY');
   const quals = useMaster('HIGHEST_QUALIFICATION');
@@ -38,7 +38,7 @@ export default function Register() {
     if (!identity.email) { setErr(new Error('Email is required')); return; }
     setBusy(true);
     try {
-      const r = await api.post('/auth/register-request', { ...identity, requestedRole: role, specialisationIds: spec, highestQualification: qual, lockedFields: undefined });
+      const r = await api.post('/auth/register-request', { ...identity, requestedRole: role, specialisationIds: spec, highestQualification: qual, lockedFields: undefined, ndiToken: ndi?.token });
       setDone(r.message);
     } catch (x) { setErr(x); } finally { setBusy(false); }
   };
@@ -64,7 +64,7 @@ export default function Register() {
           {!ndi && (
             <div className="space-y-3 rounded-2xl bg-white/50 p-4 ring-1 ring-slate-900/5">
               <p className="text-center text-sm font-medium text-slate-700">Bhutanese citizens can register instantly with Bhutan NDI</p>
-              <NdiPanel label="Register" purpose="register" onVerified={onNdiVerified} />
+              <NdiPanel label="Register" purpose="register" ndiPurpose="ekyc" onVerified={onNdiVerified} />
               <div className="flex items-center gap-3 pt-1 text-xs font-medium uppercase text-slate-400"><span className="h-px flex-1 bg-slate-300/70" />or fill in your details<span className="h-px flex-1 bg-slate-300/70" /></div>
             </div>
           )}

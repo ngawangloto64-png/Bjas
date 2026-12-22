@@ -74,7 +74,7 @@ function GuestVerify({ onVerified }) {
 
   if (method === 'ndi' && !ndi) return (
     <div className="space-y-3">
-      <NdiPanel purpose="verify your identity" onVerified={(s) => { if (s.token) auth.signIn(s); else setNdi(s); }} />
+      <NdiPanel purpose="verify your identity" ndiPurpose="ekyc" onVerified={(s) => { if (s.token) auth.signIn(s); else setNdi(s); }} />
       <button type="button" className="text-sm text-slate-500 hover:underline" onClick={() => setMethod(null)}>← Choose another method</button>
     </div>
   );
