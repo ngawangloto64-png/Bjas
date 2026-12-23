@@ -1,7 +1,8 @@
 // Issue page: glass header with the issue as a 3D book (shared with the Archive shelf),
 // then the articles grouped by section.
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, CalendarDays, Star } from 'lucide-react';
+import { ArrowLeft, BookOpen, BookOpenText, CalendarDays, ExternalLink, Star } from 'lucide-react';
+import { isReadable } from '../../components/BookLink';
 import { useApi } from '../../lib/hooks';
 import { fmtDate } from '../../lib/format';
 import { Empty, ErrorBox, Spinner } from '../../components/ui';
@@ -33,6 +34,12 @@ export default function Issue() {
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/60 px-3 py-1.5 text-xs font-medium text-slate-700 ring-1 ring-slate-900/5"><CalendarDays className="h-3.5 w-3.5" />Published {fmtDate(v.publishedAt)}</span>
               {v.isCurrent && <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-700"><Star className="h-3.5 w-3.5" />Current issue</span>}
             </div>
+            {isReadable(v) && (
+              <a href={v.readUrl} target="_blank" rel="noopener noreferrer"
+                className="mt-5 inline-flex items-center gap-2 rounded-2xl bg-gradient-to-b from-[#f7b24f] to-[#e8912d] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_5px_0_#a85f12,0_12px_24px_-8px_rgba(232,145,45,0.8)] transition-all hover:-translate-y-0.5 active:translate-y-[5px] active:shadow-none">
+                <BookOpenText className="h-4 w-4" /> Read the full issue <ExternalLink className="h-3.5 w-3.5 opacity-80" />
+              </a>
+            )}
           </div>
         </div>
       </header>

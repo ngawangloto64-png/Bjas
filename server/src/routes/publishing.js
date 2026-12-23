@@ -12,6 +12,17 @@ const engine = require('../workflow/engine');
 const PUB = ['PUBLISHER', 'SYSTEM_ADMIN'];
 const upload = uploader({ kinds: ['pdf', 'image'], maxMb: 50 });
 
+// optional "read online" link for a whole issue: must be an absolute http(s) URL
+function readUrlOf(v) {
+  const s = String(v ?? '').trim();
+  if (!s) return null;
+  let u;
+  try { u = new URL(s); } catch { throw bad('Read online link must be a full web address starting with https://'); }
+  if (!['http:', 'https:'].includes(u.protocol)) throw bad('Read online link must start with http:// or https://');
+  if (s.length > 1000) throw bad('Read online link is too long');
+  return u.toString();
+}
+
 // ── volumes ──────────────────────────────────────────────────────────────────
 router.get('/volumes', requireRole(...PUB, 'EIC', 'MANAGEMENT'), ah(async (_req, res) => {
   const rows = await prisma.volume.findMany({ orderBy: [{ year: 'desc' }, { volume: 'desc' }, { issue: 'desc' }], include: { _count: { select: { articles: true } } } });
@@ -22,14 +33,14 @@ router.post('/volumes', requireRole(...PUB), upload.single('coverImage'), ah(asy
   const b = req.body;
   if (!b.volume || !b.issue || !b.year || !b.title || !b.description) throw bad('Volume, issue, year, title and description are required');
   if (!req.file) throw bad('Cover image is required');
-  const v = await prisma.volume.create({ data: { volume: String(b.volume), issue: String(b.issue), year: Number(b.year), title: b.title, description: b.description, urlPath: b.urlPath || null, coverImage: path.basename(req.file.path) } });
+  const v = await prisma.volume.create({ data: { volume: String(b.volume), issue: String(b.issue), year: Number(b.year), title: b.title, description: b.description, urlPath: b.urlPath || null, readUrl: readUrlOf(b.readUrl), coverImage: path.basename(req.file.path) } });
   await audit(req, 'VOLUME_CREATE', { entityType: 'VOLUME', entityId: v.id, after: v });
   res.status(201).json(v);
 }));
 
 router.put('/volumes/:id', requireRole(...PUB), upload.single('coverImage'), ah(async (req, res) => {
   const b = req.body;
-  const v = await prisma.volume.update({ where: { id: Number(req.params.id) }, data: { volume: b.volume, issue: b.issue, year: b.year ? Number(b.year) : undefined, title: b.title, description: b.description, urlPath: b.urlPath || null, ...(req.file ? { coverImage: path.basename(req.file.path) } : {}) } });
+  const v = await prisma.volume.update({ where: { id: Number(req.params.id) }, data: { volume: b.volume, issue: b.issue, year: b.year ? Number(b.year) : undefined, title: b.title, description: b.description, urlPath: b.urlPath || null, ...(b.readUrl !== undefined ? { readUrl: readUrlOf(b.readUrl) } : {}), ...(req.file ? { coverImage: path.basename(req.file.path) } : {}) } });
   await audit(req, 'VOLUME_UPDATE', { entityType: 'VOLUME', entityId: v.id });
   res.json(v);
 }));

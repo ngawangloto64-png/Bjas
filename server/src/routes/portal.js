@@ -48,6 +48,13 @@ router.get('/home', ah(async (_req, res) => {
   });
 }));
 
+// Site configuration set by the system administrator (branding, hero texts, book cover…).
+// Only `site.*` keys are exposed; the client supplies defaults for anything not set.
+router.get('/site', ah(async (_req, res) => {
+  const rows = await prisma.systemSetting.findMany({ where: { key: { startsWith: 'site.' } } });
+  res.json(Object.fromEntries(rows.map((r) => [r.key.slice(5), r.value])));
+}));
+
 // Journal calendar (public): calls, events, submission window, issues, announcements, holidays
 router.get('/calendar', ah(async (req, res) => {
   const from = req.query.from ? new Date(req.query.from) : new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1);
@@ -84,8 +91,13 @@ router.get('/pages/:slug', ah(async (req, res) => {
 }));
 
 router.get('/editorial-team', ah(async (_req, res) => {
-  const users = await prisma.user.findMany({ where: { active: true, roles: { some: { role: { code: { in: ['EIC', 'EDITORIAL_BOARD'] } } } } }, include: { roles: { include: { role: true } } } });
-  res.json(users.map((u) => ({ id: u.id, name: u.name, affiliation: u.affiliation || u.agency, designation: u.designation, country: u.country, image: u.isPublicProfile ? u.image : null, roles: u.roles.map((r) => r.role.code).filter((c) => ['EIC', 'EDITORIAL_BOARD'].includes(c)) })));
+  const members = await prisma.editorialMember.findMany({ where: { active: true }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] });
+  if (members.length) {
+    return res.json(members.map((m) => ({ id: m.id, name: m.name, category: m.category, position: m.position, designation: m.designation, affiliation: m.affiliation, country: m.country, bio: m.bio, image: m.image })));
+  }
+  // nothing curated yet: fall back to users holding the EIC / Editorial Board role
+  const users = await prisma.user.findMany({ where: { active: true, roles: { some: { role: { code: { in: ['EIC', 'EDITORIAL_BOARD'] } } } } }, include: { roles: { include: { role: true } } }, orderBy: { name: 'asc' } });
+  res.json(users.map((u) => ({ id: `u${u.id}`, name: u.name, category: u.roles.some((r) => r.role.code === 'EIC') ? 'EDITOR_IN_CHIEF' : 'EDITORIAL_BOARD', affiliation: u.affiliation || u.agency, designation: u.designation, country: u.country, image: u.isPublicProfile ? u.image : null })));
 }));
 
 router.get('/announcements', ah(async (_req, res) => {

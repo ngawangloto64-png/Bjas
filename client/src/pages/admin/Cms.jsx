@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { useApi } from '../../lib/hooks';
 import { fmtDate, fmtDateTime, humanize } from '../../lib/format';
+import EditorialMembers from './EditorialMembers';
 import { Badge, Button, Card, Checkbox, ErrorBox, Grid, Input, Modal, Notice, PageHeader, Select, Spinner, Table, Tabs, Textarea, cx, useAction } from '../../components/ui';
 
 const ANN_TYPES = ['GENERAL', 'CALL_FOR_PAPERS', 'CALL_FOR_ABSTRACTS', 'CALL_FOR_PROPOSALS'];
@@ -109,12 +110,12 @@ function AnnouncementsTab() {
 }
 
 export default function Cms() {
-  const [tab, setTab] = useState('pages');
+  const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get('tab') || 'pages');
   return (
     <div>
-      <PageHeader title="Website content" subtitle="Manage the public portal pages and announcements" />
-      <Tabs value={tab} onChange={setTab} tabs={[{ value: 'pages', label: 'Pages' }, { value: 'announcements', label: 'Announcements' }]} />
-      {tab === 'pages' ? <PagesTab /> : <AnnouncementsTab />}
+      <PageHeader title="Website content" subtitle="Manage the public portal pages, announcements and editorial team" />
+      <Tabs value={tab} onChange={setTab} tabs={[{ value: 'pages', label: 'Pages' }, { value: 'announcements', label: 'Announcements' }, { value: 'team', label: 'Editorial team' }]} />
+      {tab === 'pages' ? <PagesTab /> : tab === 'team' ? <EditorialMembers /> : <AnnouncementsTab />}
     </div>
   );
 }

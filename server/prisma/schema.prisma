@@ -408,6 +408,7 @@ model Volume {
   title       String
   description String
   coverImage  String?
+  readUrl     String?   // link to read the full issue online (PDF), opened when the book is clicked
   urlPath     String?   @unique
   isCurrent   Boolean   @default(false)
   isPublished Boolean   @default(false)
@@ -621,6 +622,28 @@ model CmsPage {
   published Boolean  @default(true)
   updatedAt DateTime @updatedAt
   updatedById Int?
+}
+
+// Editorial team shown on the public portal – managed by the web manager / system admin.
+// Independent of login accounts (external advisors need no account); userId optionally links one.
+model EditorialMember {
+  id          Int      @id @default(autoincrement())
+  name        String
+  category    String   // EDITOR_IN_CHIEF | EDITORIAL_BOARD | ADVISORY_BOARD
+  position    String?  // optional title shown instead of the category, e.g. "Managing Editor"
+  designation String?
+  affiliation String?
+  country     String?
+  email       String?  // not shown publicly
+  bio         String?
+  image       String?
+  sortOrder   Int      @default(0)
+  active      Boolean  @default(true)
+  userId      Int?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([category, sortOrder])
 }
 
 model Announcement {

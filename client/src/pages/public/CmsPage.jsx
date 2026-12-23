@@ -10,6 +10,7 @@ import {
   Send, ShieldCheck, Sparkles, Upload, UserRound, Users,
 } from 'lucide-react';
 import { useApi, useMaster } from '../../lib/hooks';
+import { useSite } from '../../lib/site';
 import { fmtDate } from '../../lib/format';
 import { ErrorBox, Spinner, cx } from '../../components/ui';
 import Tilt from '../../components/Tilt';
@@ -94,7 +95,7 @@ const BANNERS = {
   forward: { kicker: 'From the editor', icon: Feather, grad: 'from-[#9f3a55] via-[#c2603e] to-[#d99a3c]', glow: 'bg-rose-200/40', motif: 'quote' },
   'editorial-team': { kicker: 'The people behind BJAS', icon: Users, grad: 'from-[#10283f] via-[#1f4e79] to-[#2e75b6]', glow: 'bg-sky-300/40', motif: 'rings' },
 };
-const DEFAULT_BANNER = { kicker: 'Bhutan Journal of Animal Science', icon: FileText, grad: 'from-[#10283f] via-[#1f4e79] to-[#2e75b6]', glow: 'bg-sky-300/40', motif: 'rings' };
+const DEFAULT_BANNER = { kicker: null, icon: FileText, grad: 'from-[#10283f] via-[#1f4e79] to-[#2e75b6]', glow: 'bg-sky-300/40', motif: 'rings' };
 
 function Motif({ kind }) {
   if (kind === 'rings') return (
@@ -118,6 +119,7 @@ function Motif({ kind }) {
 }
 
 function Banner({ slug, title, updatedAt, children }) {
+  const { journalName } = useSite();
   const b = BANNERS[slug] || DEFAULT_BANNER;
   const Icon = b.icon;
   return (
@@ -132,7 +134,7 @@ function Banner({ slug, title, updatedAt, children }) {
           </span>
         </Tilt>
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-white/75">{b.kicker}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-white/75">{b.kicker || journalName}</p>
           <h1 className="mt-1 text-3xl font-bold leading-tight tracking-tight sm:text-4xl">{title}</h1>
           {updatedAt && <p className="mt-2 text-xs text-white/70">Last updated {fmtDate(updatedAt)}</p>}
           {children}

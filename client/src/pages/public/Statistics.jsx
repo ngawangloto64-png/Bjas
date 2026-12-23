@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BookOpen, Download, Eye, FileStack, Globe2, Medal, Quote, Radar, Telescope } from 'lucide-react';
 import { useApi } from '../../lib/hooks';
+import { useSite } from '../../lib/site';
 import { ErrorBox, Spinner, cx } from '../../components/ui';
 import { ChartView } from '../../components/workflow';
 import Tilt from '../../components/Tilt';
@@ -64,6 +65,7 @@ function Gauge({ label, value, max, display, sub, from, to, id }) {
 
 // ── observatory band ────────────────────────────────────────────────────────
 function Observatory({ s }) {
+  const { journalName } = useSite();
   const orbs = [
     [BookOpen, 'Articles', s.published, 'from-[#2e75b6] to-[#6d5dfc]'],
     [FileStack, 'Submissions', s.submissions, 'from-[#0ea5e9] to-[#2e75b6]'],
@@ -96,7 +98,7 @@ function Observatory({ s }) {
           <h1 id="obs-title" className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
             Journal <span className="bg-[linear-gradient(100deg,#ffd38a,#f5b041_40%,#c4b5fd)] bg-clip-text text-transparent">statistics</span>
           </h1>
-          <p className="mt-2 max-w-lg text-sm text-white/70">Live figures for the Bhutan Journal of Animal Science – submissions, reach and citations, updated in real time.</p>
+          <p className="mt-2 max-w-lg text-sm text-white/70">Live figures for the {journalName} – submissions, reach and citations, updated in real time.</p>
         </div>
       </div>
 

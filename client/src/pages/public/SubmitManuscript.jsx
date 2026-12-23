@@ -4,6 +4,7 @@ import { CheckCircle2, Mail, Plus, Save, Search, Smartphone, Trash2 } from 'luci
 import { api, download, session } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useMaster } from '../../lib/hooks';
+import { useSite } from '../../lib/site';
 import { fmtSize } from '../../lib/format';
 import {
   Button, Card, Checkbox, DL, ErrorBox, FileList, FilePicker, Grid, Input, MultiSelect, Notice, PageHeader, Section, Select, Spinner, TagInput, Textarea, YesNo, cx, useToast,
@@ -144,6 +145,7 @@ function ContributorRow({ c, onChange, onRemove, index }) {
 }
 
 export default function SubmitManuscript() {
+  const { journalName } = useSite();
   const auth = useAuth();
   const toast = useToast();
   const [sp, setSp] = useSearchParams();
@@ -329,7 +331,7 @@ export default function SubmitManuscript() {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <PageHeader title="Upload manuscript" subtitle={code ? `Draft ${code}` : 'Submit your manuscript to the Bhutan Journal of Animal Science'}
+      <PageHeader title="Upload manuscript" subtitle={code ? `Draft ${code}` : `Submit your manuscript to the ${journalName}`}
         actions={!needsVerify && <Button variant="secondary" icon={Save} loading={busy} onClick={saveDraft}>Save as draft</Button>} />
       {needsVerify ? (
         <Card title="Verify your identity"><GuestVerify onVerified={({ email, identity }) => {

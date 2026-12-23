@@ -5,6 +5,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BookOpen, Library, Star } from 'lucide-react';
 import { useApi } from '../../lib/hooks';
+import CoverImage from '../../components/CoverImage';
+import BookLink, { isReadable } from '../../components/BookLink';
+import { useSite } from '../../lib/site';
 import { publicImage } from '../../lib/api';
 import { fmtDate } from '../../lib/format';
 import { Empty, ErrorBox, Spinner, cx } from '../../components/ui';
@@ -34,7 +37,7 @@ function BookFaces({ v, W, H, D }) {
     <>
       {/* front cover */}
       <div className="absolute inset-0 overflow-hidden rounded-r-lg rounded-l-[3px] ring-1 ring-white/25" style={{ transform: `translateZ(${D / 2}px)`, backfaceVisibility: 'hidden' }}>
-        {cover ? <img src={cover} alt="" className="h-full w-full object-cover" /> : (
+        {cover ? <CoverImage src={cover} ratio={W / H} /> : (
           <div className="relative flex h-full w-full flex-col justify-between p-3 text-white" style={{ background: `linear-gradient(155deg, ${main} 0%, ${dark} 100%)` }}>
             <div className="pointer-events-none absolute inset-0 opacity-50" style={{ background: `radial-gradient(circle at 85% 12%, ${accent}66, transparent 45%)` }} />
             <svg viewBox="0 0 200 60" className="pointer-events-none absolute bottom-10 left-0 w-full opacity-25" aria-hidden="true"><path d="M0 60 L30 25 L50 40 L80 8 L110 38 L135 20 L165 45 L200 18 L200 60 Z" fill="white" /></svg>
@@ -98,7 +101,7 @@ function ShelfBook({ v }) {
 
 /* Book shown cover-first at an angle (Issue page header). Reacts to hover with a gentle turn. */
 export function CoverBook({ v, W = 190, H = 268, D = 40 }) {
-  return (
+  const book = (
     <div className="group/cb [perspective:1200px]" style={{ width: W + 20, height: H + 10 }}>
       <div className="relative mx-auto [transform-style:preserve-3d] [transform:rotateY(-24deg)_rotateX(6deg)] transition-transform duration-700 ease-out group-hover/cb:[transform:rotateY(-8deg)_rotateX(2deg)_translateZ(16px)] motion-reduce:transition-none"
         style={{ width: W, height: H }}>
@@ -107,6 +110,9 @@ export function CoverBook({ v, W = 190, H = 268, D = 40 }) {
       <div className="mx-auto -mt-2 h-4 w-3/4 rounded-[50%] bg-black/30 blur-md" aria-hidden="true" />
     </div>
   );
+  return isReadable(v)
+    ? <BookLink v={v} label={`Volume ${v.volume}, Issue ${v.issue}`} className="block rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-saffron-400">{book}</BookLink>
+    : book;
 }
 
 /* Glass shelf board with depth */
@@ -124,6 +130,7 @@ function Shelf({ children }) {
 }
 
 export default function Archive() {
+  const { journalName } = useSite();
   const { data, error, loading } = useApi('/public/archive');
   const [active, setActive] = useState(null);
   const groups = useMemo(() => {
@@ -160,7 +167,7 @@ export default function Archive() {
           <div className="min-w-0">
             <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.25em] text-[#f5b041]"><Library className="h-4 w-4" /> The archive</p>
             <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Every issue, on the shelf</h1>
-            <p className="mt-2 max-w-xl text-sm text-white/75">All published volumes of the Bhutan Journal of Animal Science. Hover or tab to a book to take it off the shelf; select it to open the issue.</p>
+            <p className="mt-2 max-w-xl text-sm text-white/75">All published volumes of the {journalName}. Hover or tab to a book to take it off the shelf; select it to open the issue.</p>
           </div>
           <dl className="flex gap-3">
             {[[data.length, 'issues'], [totalArticles, 'articles'], [groups.length, groups.length === 1 ? 'year' : 'years']].map(([n, l]) => (

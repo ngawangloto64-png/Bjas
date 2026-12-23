@@ -13,8 +13,9 @@ import { fmtDate, humanize } from '../../lib/format';
 import { Badge, Empty, ErrorBox, Spinner, cx } from '../../components/ui';
 import Tilt from '../../components/Tilt';
 import { AuthorsLine } from './Article';
+import { useSite } from '../../lib/site';
+import CoverImage from '../../components/CoverImage';
 
-const ISSN = '2520-0194'; // Print ISSN, as published on the legacy BJAS site
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function AnnouncementItem({ a }) {
@@ -47,7 +48,9 @@ function CountUp({ value, suffix = '' }) {
 // ── 3D journal volume ───────────────────────────────────────────────────────
 function Book3D({ issue, rot }) {
   const W = 210, H = 290, D = 34; // cover width/height, spine depth (px)
-  const cover = issue?.coverImage ? publicImage(issue.coverImage) : null;
+  const site = useSite();
+  // admin-configured picture wins, then the current issue's cover, then the designed cover
+  const cover = site.img('bookCoverImage') || (issue?.coverImage ? publicImage(issue.coverImage) : null);
   return (
     <Link to={issue ? `/issues/${issue.id}` : '/archive'} aria-label={issue ? `Open ${issue.title}` : 'Archive'}
       className="block [perspective:1400px]" style={{ width: W, height: H }}>
@@ -55,18 +58,18 @@ function Book3D({ issue, rot }) {
         style={{ transform: `rotateY(${-28 + rot.y}deg) rotateX(${8 + rot.x}deg)` }}>
         {/* front cover */}
         <div className="absolute inset-0 overflow-hidden rounded-r-xl rounded-l-sm shadow-[0_40px_80px_-20px_rgba(0,0,0,0.75),0_0_60px_-10px_rgba(90,160,255,0.55)] ring-1 ring-white/30" style={{ transform: `translateZ(${D / 2}px)` }}>
-          {cover ? <img src={cover} alt="" className="h-full w-full object-cover" /> : (
+          {cover ? <CoverImage src={cover} ratio={W / H} /> : (
             <div className="relative flex h-full w-full flex-col justify-between bg-[linear-gradient(155deg,#3b8ad0_0%,#1f4e79_45%,#12304f_100%)] p-5 text-white">
               <div className="pointer-events-none absolute inset-0 opacity-40 [background:radial-gradient(circle_at_80%_15%,rgba(245,176,65,0.55),transparent_45%),radial-gradient(circle_at_10%_90%,rgba(90,201,148,0.35),transparent_45%)]" />
               <svg viewBox="0 0 200 60" className="pointer-events-none absolute bottom-16 left-0 w-full opacity-30" aria-hidden="true"><path d="M0 60 L30 25 L50 40 L80 8 L110 38 L135 20 L165 45 L200 18 L200 60 Z" fill="white" /></svg>
               <div className="relative">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.25em] text-[#f5b041]">Bhutan Journal of</p>
-                <p className="mt-1 text-2xl font-bold leading-tight">Animal<br />Science</p>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.25em] text-[#f5b041]">{site.bookTitleSmall}</p>
+                <p className="mt-1 text-2xl font-bold leading-tight">{site.bookTitle}</p>
                 <div className="mt-3 h-0.5 w-10 rounded bg-[#f5b041]" />
               </div>
               <div className="relative text-xs">
                 <p className="font-semibold">{issue ? `Volume ${issue.volume} · Issue ${issue.issue}` : 'Archive'}</p>
-                <p className="text-white/70">{issue?.year} · ISSN {ISSN}</p>
+                <p className="text-white/70">{issue?.year} · ISSN {site.issn}</p>
               </div>
             </div>
           )}
@@ -76,7 +79,7 @@ function Book3D({ issue, rot }) {
         {/* spine */}
         <div className="absolute left-0 top-0 flex items-center justify-center rounded-l-sm bg-[linear-gradient(90deg,#0a1626,#16365a)] text-[10px] font-semibold uppercase tracking-[0.3em] text-[#f5b041]"
           style={{ width: D, height: H, transform: `rotateY(-90deg) translateZ(${D / 2}px)`, writingMode: 'vertical-rl' }}>
-          BJAS · {issue?.year}
+          {site.shortName} · {issue?.year}
         </div>
         {/* page edges */}
         <div className="absolute right-0 top-[4px] rounded-sm bg-[repeating-linear-gradient(90deg,#f8f5ee_0px,#f8f5ee_2px,#e7e1d4_3px)]"
@@ -102,6 +105,7 @@ function FloatChip({ icon: Icon, children, className, depth, rot }) {
 
 // ── hero ────────────────────────────────────────────────────────────────────
 function Hero({ issue, stats, win }) {
+  const site = useSite();
   const [q, setQ] = useState('');
   const [rot, setRot] = useState({ x: 0, y: 0 });
   const nav = useNavigate();
@@ -135,15 +139,15 @@ function Hero({ issue, stats, win }) {
       <div className="relative grid gap-10 px-6 pb-20 pt-10 sm:px-10 md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:pb-24 md:pt-14 lg:px-14">
         <div className="min-w-0">
           <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-white/90 backdrop-blur">
-            <Sparkles className="h-3.5 w-3.5 text-[#f5b041]" /> Peer-reviewed · Open access · Since 2016
+            <Sparkles className="h-3.5 w-3.5 text-[#f5b041]" /> {site.heroBadge}
           </span>
           <h1 className="mt-5 text-4xl font-bold leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl">
-            Advancing livestock{' '}
-            <span className="bg-[linear-gradient(100deg,#ffd38a,#f5b041_35%,#ff8a5b_70%,#c4b5fd)] bg-clip-text text-transparent">science</span>
-            <br className="hidden sm:block" /> for Bhutan
+            {site.heroTitle}{' '}
+            <span className="bg-[linear-gradient(100deg,#ffd38a,#f5b041_35%,#ff8a5b_70%,#c4b5fd)] bg-clip-text text-transparent">{site.heroHighlight}</span>
+            <br className="hidden sm:block" /> {site.heroTitleEnd}
           </h1>
           <p className="mt-4 max-w-xl text-base text-white/75 sm:text-lg">
-            Research on livestock production, animal health, nutrition, breeding, dairy, poultry and fisheries – from the National Livestock Research Centre.
+            {site.heroSubtitle}
           </p>
 
           <form onSubmit={(e) => { e.preventDefault(); nav(`/search?q=${encodeURIComponent(q)}`); }}
@@ -172,8 +176,8 @@ function Hero({ issue, stats, win }) {
           <div className="animate-[bjas-float_7s_ease-in-out_infinite]"><Book3D issue={issue} rot={rot} /></div>
           <FloatChip icon={BookOpen} className="-left-6 top-6" depth={1.6} rot={rot}>{issue ? `${issue.articles.length} articles · Vol ${issue.volume}` : 'Archive'}</FloatChip>
           <FloatChip icon={Eye} className="-right-8 top-24 [animation-delay:-2s]" depth={2.2} rot={rot}>{(stats?.views ?? 0).toLocaleString()} views</FloatChip>
-          <FloatChip icon={ShieldCheck} className="-left-16 top-[46%] [animation-delay:-4s]" depth={1.2} rot={rot}>Double-blind peer review</FloatChip>
-          <FloatChip icon={Globe2} className="-bottom-3 right-2 [animation-delay:-1s]" depth={2.6} rot={rot}>ISSN {ISSN}</FloatChip>
+          <FloatChip icon={ShieldCheck} className="-left-16 top-[46%] [animation-delay:-4s]" depth={1.2} rot={rot}>{site.heroChip}</FloatChip>
+          <FloatChip icon={Globe2} className="-bottom-3 right-2 [animation-delay:-1s]" depth={2.6} rot={rot}>ISSN {site.issn}</FloatChip>
         </div>
       </div>
 

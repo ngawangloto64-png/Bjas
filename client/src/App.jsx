@@ -51,6 +51,7 @@ const Tat = lazy(() => import('./pages/admin/Tat'));
 const Workflows = lazy(() => import('./pages/admin/Workflows'));
 const Endorsement = lazy(() => import('./pages/admin/Endorsement'));
 const Cms = lazy(() => import('./pages/admin/Cms'));
+const SiteConfig = lazy(() => import('./pages/admin/SiteConfig'));
 const Audit = lazy(() => import('./pages/admin/Audit'));
 const ReportSchedules = lazy(() => import('./pages/admin/ReportSchedules'));
 
@@ -107,6 +108,7 @@ export default function App() {
         <Route path="admin/workflows" element={<Workflows />} />
         <Route path="admin/endorsement" element={<Endorsement />} />
         <Route path="admin/cms" element={<Cms />} />
+        <Route path="admin/site-config" element={<SiteConfig />} />
         <Route path="admin/audit" element={<Audit />} />
         <Route path="admin/report-schedules" element={<ReportSchedules />} />
       </Route>

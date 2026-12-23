@@ -4,7 +4,7 @@ import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react
 import {
   Bell, BookOpen, ClipboardList, FileSearch, FileText, FlaskConical, Gauge, Globe, LayoutDashboard, ListChecks, LogOut, Menu, Megaphone,
   Settings, Shield, SlidersHorizontal, Timer, User, Users, Workflow, X, BarChart3, CalendarDays, Library, Stamp, ScrollText,
-  ChevronLeft, ChevronRight,
+  ChevronLeft, ChevronRight, Palette,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
@@ -38,6 +38,8 @@ function navFor(role, can) {
       { to: '/app/admin/roles', label: 'Roles & permissions', icon: Shield }, { to: '/app/admin/masters', label: 'Masters', icon: SlidersHorizontal },
       { to: '/app/admin/tat', label: 'TAT, holidays & settings', icon: Timer }, { to: '/app/admin/workflows', label: 'Workflows', icon: Workflow },
       { to: '/app/admin/endorsement', label: 'Endorsement letter', icon: Stamp }, { to: '/app/admin/cms', label: 'Website content', icon: Megaphone },
+      { to: '/app/admin/site-config', label: 'Site configuration', icon: Palette },
+      { to: '/app/publish/volumes', label: 'Volumes & issue covers', icon: Library },
       { to: '/app/events', label: 'Calls / events', icon: CalendarDays }, { to: '/app/manuscripts', label: 'Manuscripts', icon: FileText },
       { to: '/app/proposals', label: 'Proposals', icon: FlaskConical }, { to: '/app/abstracts', label: 'Abstracts', icon: ScrollText },
       { to: '/app/admin/report-schedules', label: 'Scheduled reports', icon: Gauge }, { to: '/app/admin/audit', label: 'Audit trail', icon: Settings },

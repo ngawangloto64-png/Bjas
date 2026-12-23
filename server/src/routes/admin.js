@@ -149,6 +149,35 @@ router.put('/settings/:key', requirePerm('settings', 'update'), ah(async (req, r
   res.json(s);
 }));
 
+// ── site configuration: public-portal branding, texts and images (one key per field, `site.*`) ──
+const siteImgUpload = uploader({ kinds: ['image'], maxMb: 5 });
+const SITE_KEY = /^site\.[A-Za-z0-9_]{1,60}$/;
+router.get('/site-config', requirePerm('settings', 'read'), ah(async (_req, res) => {
+  const rows = await prisma.systemSetting.findMany({ where: { key: { startsWith: 'site.' } } });
+  res.json(Object.fromEntries(rows.map((r) => [r.key.slice(5), r.value])));
+}));
+// body: { values: { heroTitle: '…', bookCoverImage: null, … } } – null/'' resets a field to its default
+router.put('/site-config', requirePerm('settings', 'update'), ah(async (req, res) => {
+  const values = req.body?.values;
+  if (!values || typeof values !== 'object' || Array.isArray(values)) throw bad('values must be an object');
+  const entries = Object.entries(values).map(([k, v]) => [`site.${k}`, v]);
+  for (const [key, v] of entries) {
+    if (!SITE_KEY.test(key)) throw bad(`Invalid field: ${key.slice(5)}`);
+    if (v !== null && typeof v !== 'string') throw bad(`${key.slice(5)} must be text`);
+    if (typeof v === 'string' && v.length > 4000) throw bad(`${key.slice(5)} is too long`);
+  }
+  const before = await prisma.systemSetting.findMany({ where: { key: { in: entries.map(([k]) => k) } } });
+  await prisma.$transaction(entries.map(([key, v]) => (v === null || v.trim() === ''
+    ? prisma.systemSetting.deleteMany({ where: { key } })
+    : prisma.systemSetting.upsert({ where: { key }, update: { value: v }, create: { key, value: v } }))));
+  await audit(req, 'SITE_CONFIG_UPDATE', { entityType: 'SETTING', entityId: 'site', before: Object.fromEntries(before.map((r) => [r.key, r.value])), after: Object.fromEntries(entries) });
+  res.json({ ok: true });
+}));
+router.post('/site-config/image', requirePerm('settings', 'update'), siteImgUpload.single('image'), ah(async (req, res) => {
+  if (!req.file) throw bad('No image');
+  res.json({ file: path.basename(req.file.path) });
+}));
+
 // ── workflow configuration (General BR-5 / generic workflow engine) ──────────
 router.get('/workflows', requirePerm('workflows', 'read'), ah(async (_req, res) => {
   const defs = await prisma.workflowDefinition.findMany({ include: { states: { orderBy: { sortOrder: 'asc' } }, transitions: { orderBy: [{ fromState: 'asc' }, { sortOrder: 'asc' }] } } });
@@ -227,6 +256,64 @@ router.delete('/cms/announcements/:id', requirePerm('cms', 'delete'), ah(async (
   await audit(req, 'ANNOUNCEMENT_DELETE', { entityType: 'ANNOUNCEMENT', entityId: req.params.id });
   res.json({ ok: true });
 }));
+// ── editorial team (public "Editorial Team" page) ─────────────────────────────
+const EM_CATEGORIES = ['EDITOR_IN_CHIEF', 'EDITORIAL_BOARD', 'ADVISORY_BOARD'];
+const emText = (v, max = 300) => (v == null || String(v).trim() === '' ? null : String(v).trim().slice(0, max));
+function emData(b) {
+  const name = emText(b.name, 200);
+  if (!name) throw bad('Name is required');
+  if (!EM_CATEGORIES.includes(b.category)) throw bad('Invalid category');
+  return {
+    name, category: b.category, position: emText(b.position, 120), designation: emText(b.designation), affiliation: emText(b.affiliation),
+    country: emText(b.country, 100), email: emText(b.email, 200), bio: emText(b.bio, 2000), image: emText(b.image, 200),
+    sortOrder: Number.isFinite(Number(b.sortOrder)) ? Math.trunc(Number(b.sortOrder)) : 0, active: b.active !== false,
+  };
+}
+router.get('/cms/editorial-members', requirePerm('cms', 'read'), ah(async (_req, res) => res.json(await prisma.editorialMember.findMany({ orderBy: [{ category: 'asc' }, { sortOrder: 'asc' }, { id: 'asc' }] }))));
+router.post('/cms/editorial-members', requirePerm('cms', 'create'), ah(async (req, res) => {
+  const m = await prisma.editorialMember.create({ data: emData(req.body || {}) });
+  await audit(req, 'EDITORIAL_MEMBER_CREATE', { entityType: 'EDITORIAL_MEMBER', entityId: m.id, after: m });
+  res.json(m);
+}));
+router.put('/cms/editorial-members/:id', requirePerm('cms', 'update'), ah(async (req, res) => {
+  const before = await prisma.editorialMember.findUnique({ where: { id: Number(req.params.id) } });
+  if (!before) throw notFound();
+  const m = await prisma.editorialMember.update({ where: { id: before.id }, data: emData(req.body || {}) });
+  await audit(req, 'EDITORIAL_MEMBER_UPDATE', { entityType: 'EDITORIAL_MEMBER', entityId: m.id, before, after: m });
+  res.json(m);
+}));
+router.delete('/cms/editorial-members/:id', requirePerm('cms', 'delete'), ah(async (req, res) => {
+  const before = await prisma.editorialMember.findUnique({ where: { id: Number(req.params.id) } });
+  if (!before) throw notFound();
+  await prisma.editorialMember.delete({ where: { id: before.id } });
+  await audit(req, 'EDITORIAL_MEMBER_DELETE', { entityType: 'EDITORIAL_MEMBER', entityId: before.id, before });
+  res.json({ ok: true });
+}));
+// body: { order: [id, id, …] } – sets sortOrder within the list given
+router.put('/cms/editorial-members-order', requirePerm('cms', 'update'), ah(async (req, res) => {
+  const ids = Array.isArray(req.body?.order) ? req.body.order.map(Number).filter(Number.isInteger) : [];
+  await prisma.$transaction(ids.map((id, i) => prisma.editorialMember.update({ where: { id }, data: { sortOrder: i } })));
+  res.json({ ok: true });
+}));
+// copy users holding the EIC / Editorial Board role who are not yet listed
+router.post('/cms/editorial-members/import', requirePerm('cms', 'create'), ah(async (req, res) => {
+  const [users, existing] = await Promise.all([
+    prisma.user.findMany({ where: { active: true, roles: { some: { role: { code: { in: ['EIC', 'EDITORIAL_BOARD'] } } } } }, include: { roles: { include: { role: true } } }, orderBy: { name: 'asc' } }),
+    prisma.editorialMember.findMany({ select: { userId: true, email: true } }),
+  ]);
+  const known = new Set(existing.flatMap((e) => [e.userId && `u${e.userId}`, e.email && e.email.toLowerCase()]).filter(Boolean));
+  const fresh = users.filter((u) => !known.has(`u${u.id}`) && !known.has(u.email.toLowerCase()));
+  for (const [i, u] of fresh.entries()) {
+    await prisma.editorialMember.create({ data: {
+      name: u.name, category: u.roles.some((r) => r.role.code === 'EIC') ? 'EDITOR_IN_CHIEF' : 'EDITORIAL_BOARD',
+      designation: u.designation, affiliation: u.affiliation || u.agency, country: u.country, email: u.email,
+      image: u.isPublicProfile ? u.image : null, userId: u.id, sortOrder: 100 + i,
+    } });
+  }
+  await audit(req, 'EDITORIAL_MEMBER_IMPORT', { entityType: 'EDITORIAL_MEMBER', after: { imported: fresh.length } });
+  res.json({ imported: fresh.length });
+}));
+
 router.post('/cms/images', requirePerm('cms', 'update'), imgUpload.single('image'), ah(async (req, res) => {
   if (!req.file) throw bad('No image');
   res.json({ url: `/api/public/uploads/${path.basename(req.file.path)}` });
