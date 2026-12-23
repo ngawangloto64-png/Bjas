@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSite } from '../lib/site';
+import { finishIntro, introWillPlay } from '../lib/intro';
 
 // Opening animation, played when the website is opened at its home address:
 //   1. the logo appears inside a round disc
@@ -11,19 +12,12 @@ import { useSite } from '../lib/site';
 const HOLD_MS = 4200; // logo + ring + three names, then a short pause
 const FADE_MS = 600;
 
-const shouldPlay = () => typeof window !== 'undefined'
-  && window.location.pathname === '/'
-  && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
-let played = false;
-
 export default function Intro() {
   const site = useSite();
-  const [phase, setPhase] = useState(() => (!played && shouldPlay() ? 'play' : 'done'));
+  const [phase, setPhase] = useState(() => (introWillPlay() ? 'play' : 'done'));
 
   useEffect(() => {
-    if (phase === 'done') return undefined;
-    played = true;
+    if (phase === 'done') { finishIntro(); return undefined; } // lets the page start its own arrival effects
     const timer = setTimeout(() => setPhase(phase === 'play' ? 'out' : 'done'), phase === 'play' ? HOLD_MS : FADE_MS);
     return () => clearTimeout(timer);
   }, [phase]);

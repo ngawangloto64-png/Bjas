@@ -14,6 +14,7 @@ import { Badge, Empty, ErrorBox, Spinner, cx } from '../../components/ui';
 import Tilt from '../../components/Tilt';
 import { AuthorsLine } from './Article';
 import { useSite } from '../../lib/site';
+import { useIntroDone } from '../../lib/intro';
 import CoverImage from '../../components/CoverImage';
 
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -34,14 +35,16 @@ export function AnnouncementItem({ a }) {
 // ── animated number ─────────────────────────────────────────────────────────
 function CountUp({ value, suffix = '' }) {
   const [n, setN] = useState(0);
+  const ready = useIntroDone(); // count only once the opening animation has revealed the page
   useEffect(() => {
+    if (!ready) return undefined;
     const target = Number(value) || 0;
     if (reducedMotion() || target === 0) { setN(target); return undefined; }
     let raf; const t0 = performance.now(); const dur = 1200;
     const tick = (t) => { const p = Math.min(1, (t - t0) / dur); setN(Math.round(target * (1 - (1 - p) ** 3))); if (p < 1) raf = requestAnimationFrame(tick); };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [value]);
+  }, [value, ready]);
   return <>{n.toLocaleString()}{suffix}</>;
 }
 
