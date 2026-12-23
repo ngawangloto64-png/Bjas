@@ -82,6 +82,45 @@ body::before {
   0%, 100% { rotate: -2.5deg; }
   50% { rotate: 3deg; }
 }
+/* ── opening animation (components/Intro.jsx): logo → ring draws once → names slide in ── */
+.bjas-intro {
+  position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 1.5rem;
+  color: #fff; cursor: pointer; overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 35%, #1d4468 0%, #10283f 45%, #07121f 100%);
+}
+.bjas-intro--out { animation: bjas-intro-out 0.6s ease forwards; pointer-events: none; }
+.bjas-intro__stage { display: flex; flex-direction: column; align-items: center; gap: clamp(1.5rem, 5vmin, 2.75rem); max-width: 100%; }
+.bjas-intro__mark { position: relative; width: clamp(9.5rem, 32vmin, 14rem); aspect-ratio: 1; }
+.bjas-intro__logo {
+  position: absolute; inset: 7%; width: 86%; height: 86%; border-radius: 50%; object-fit: contain; background: #fff;
+  box-shadow: 0 18px 50px rgb(0 0 0 / 0.45);
+  animation: bjas-intro-logo 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.bjas-intro__ring { position: absolute; inset: 0; width: 100%; height: 100%; rotate: -90deg; overflow: visible; }
+.bjas-intro__ring circle { fill: none; stroke-width: 1.8; }
+.bjas-intro__track { stroke: rgb(255 255 255 / 0.12); animation: bjas-intro-fade 0.6s ease 0.2s both; }
+.bjas-intro__stroke {
+  stroke: var(--color-saffron-400); stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1;
+  filter: drop-shadow(0 0 3px rgb(245 176 65 / 0.7));
+  animation: bjas-intro-ring 1.2s cubic-bezier(0.65, 0, 0.35, 1) 0.45s forwards;
+}
+.bjas-intro__names { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; align-items: center; gap: 0.55rem; text-align: center; }
+.bjas-intro__names li {
+  font-size: clamp(1rem, 2.6vmin + 0.45rem, 1.5rem); font-weight: 500; letter-spacing: 0.01em; line-height: 1.3;
+  animation: bjas-intro-name 0.65s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.bjas-intro__names li + li::before { content: ''; display: block; width: 1.75rem; height: 2px; margin: 0 auto 0.55rem; border-radius: 2px; background: var(--color-saffron-400); opacity: 0.8; }
+.bjas-intro__skip {
+  position: absolute; right: 1.25rem; bottom: calc(1.25rem + env(safe-area-inset-bottom)); padding: 0.4rem 0.9rem; border-radius: 999px;
+  font-size: 0.8rem; color: rgb(255 255 255 / 0.75); background: rgb(255 255 255 / 0.1); border: 1px solid rgb(255 255 255 / 0.18);
+  animation: bjas-intro-fade 0.5s ease 0.8s both;
+}
+.bjas-intro__skip:hover { background: rgb(255 255 255 / 0.2); color: #fff; }
+@keyframes bjas-intro-logo { from { opacity: 0; scale: 0.6; } to { opacity: 1; scale: 1; } }
+@keyframes bjas-intro-ring { to { stroke-dashoffset: 0; } }
+@keyframes bjas-intro-name { from { opacity: 0; translate: -3.5rem 0; } to { opacity: 1; translate: 0 0; } }
+@keyframes bjas-intro-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes bjas-intro-out { to { opacity: 0; visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) {
   body::before { animation: none; }
   [class*="bjas-float"], [class*="bjas-sway"], [class*="bjas-drawer"], [class*="bjas-sheet"] { animation: none !important; }

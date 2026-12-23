@@ -13,7 +13,13 @@ export const SITE_SCHEMA = [
       { key: 'logo', label: 'Logo image', type: 'image', hint: 'Square image works best. Shown in the signed-in dashboard (the public header uses the Header banner). Leave empty to use the BJAS badge.' },
       { key: 'tagline', label: 'Header tagline', hint: 'Shown under the banner in the public header.', def: 'Peer-reviewed · Open access · Published annually since 2016' },
       { key: 'issn', label: 'ISSN', def: '2520-0194' },
-      { key: 'publisherLine', label: 'Top bar publisher line', def: 'National Livestock Research Centre · Department of Livestock · Ministry of Agriculture and Livestock' },
+      { key: 'publisherLine', label: 'Top bar publisher line', hint: 'Separate the names with a middle dot ( · ). Each name also slides in during the opening animation.', def: 'National Livestock Research Centre · Department of Livestock · Ministry of Agriculture and Livestock' },
+    ],
+  },
+  {
+    group: 'Opening animation', description: 'Plays when the website is opened at its home address: the logo appears in a round disc, a ring draws around it, then the names from the "Top bar publisher line" slide in one by one.',
+    fields: [
+      { key: 'introLogo', label: 'Logo in the animation', type: 'image', hint: 'Square image works best; it is shown inside a white round disc. Leave empty to use the default logo.' },
     ],
   },
   {

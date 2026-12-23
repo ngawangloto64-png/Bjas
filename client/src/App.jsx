@@ -1,4 +1,5 @@
 import { Suspense, lazy } from 'react';
+import Intro from './components/Intro';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Spinner } from './components/ui';
 import PublicLayout from './layouts/PublicLayout';
@@ -57,6 +58,8 @@ const ReportSchedules = lazy(() => import('./pages/admin/ReportSchedules'));
 
 export default function App() {
   return (
+    <>
+    <Intro />
     <Suspense fallback={<Spinner />}>
     <Routes>
       <Route element={<PublicLayout />}>
@@ -115,5 +118,6 @@ export default function App() {
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
     </Suspense>
+    </>
   );
 }
