@@ -1,9 +1,9 @@
 /* Shared UI kit (Tailwind). Keep pages consistent by composing these. */
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { Children, createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
-import { AlertCircle, CheckCircle2, ChevronDown, FileText, Loader2, Upload, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ChevronDown, ChevronRight, FileText, Loader2, SlidersHorizontal, Upload, X } from 'lucide-react';
 import { fmtDate, fmtSize } from '../lib/format';
 
 export const cx = clsx;
@@ -213,7 +213,7 @@ export function Card({ title, actions, children, className, bodyClass }) {
           <div className="flex flex-wrap gap-2">{actions}</div>
         </header>
       )}
-      <div className={cx('p-5', bodyClass)}>{children}</div>
+      <div className={cx('p-4 sm:p-5', bodyClass)}>{children}</div>
     </section>
   );
 }
@@ -283,21 +283,80 @@ export function Notice({ tone = 'blue', children }) {
 
 // ── table ────────────────────────────────────────────────────────────────────
 // columns: [{ key, label, render?(row), className? }]
+// Desktop: classic table. Phones (< sm): each row becomes a tappable card – the first column is the
+// card title, the other labelled columns become "label: value" lines and unlabelled columns
+// (row actions) sit at the bottom. A column can opt out of the card with `mobile: false`.
 export function Table({ columns, rows, onRowClick, empty = 'No records found', rowKey = 'id' }) {
+  const cell = (c, r) => (c.render ? c.render(r) : r[c.key] ?? '—');
+  const [head, ...rest] = columns.filter((c) => c.mobile !== false);
+  const details = rest.filter((c) => c.label);
+  const actions = rest.filter((c) => !c.label);
   return (
-    <div className="glass overflow-x-auto rounded-2xl">
-      <table className="min-w-full divide-y divide-slate-200/70 text-sm">
-        <thead className="bg-white/50">
-          <tr>{columns.map((c) => <th key={c.key} className={cx('whitespace-nowrap px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500', c.className)}>{c.label}</th>)}</tr>
-        </thead>
-        <tbody className="divide-y divide-slate-200/50">
-          {rows?.length ? rows.map((r, i) => (
-            <tr key={r[rowKey] ?? i} onClick={onRowClick ? () => onRowClick(r) : undefined} className={cx('transition-colors', onRowClick && 'cursor-pointer hover:bg-white/70')}>
-              {columns.map((c) => <td key={c.key} className={cx('px-3 py-2 align-top', c.className)}>{c.render ? c.render(r) : r[c.key] ?? '—'}</td>)}
-            </tr>
-          )) : <tr><td colSpan={columns.length} className="px-3 py-8 text-center text-slate-400">{empty}</td></tr>}
-        </tbody>
-      </table>
+    <>
+      <div className="glass hidden overflow-x-auto rounded-2xl sm:block">
+        <table className="min-w-full divide-y divide-slate-200/70 text-sm">
+          <thead className="bg-white/50">
+            <tr>{columns.map((c) => <th key={c.key} className={cx('whitespace-nowrap px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500', c.className)}>{c.label}</th>)}</tr>
+          </thead>
+          <tbody className="divide-y divide-slate-200/50">
+            {rows?.length ? rows.map((r, i) => (
+              <tr key={r[rowKey] ?? i} onClick={onRowClick ? () => onRowClick(r) : undefined} className={cx('transition-colors', onRowClick && 'cursor-pointer hover:bg-white/70')}>
+                {columns.map((c) => <td key={c.key} className={cx('px-3 py-2 align-top', c.className)}>{cell(c, r)}</td>)}
+              </tr>
+            )) : <tr><td colSpan={columns.length} className="px-3 py-8 text-center text-slate-400">{empty}</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      <ul className="space-y-2.5 sm:hidden">
+        {rows?.length ? rows.map((r, i) => (
+          <li key={r[rowKey] ?? i}
+            onClick={onRowClick ? () => onRowClick(r) : undefined}
+            onKeyDown={onRowClick ? (e) => { if (e.key === 'Enter') onRowClick(r); } : undefined}
+            tabIndex={onRowClick ? 0 : undefined} role={onRowClick ? 'button' : undefined}
+            className={cx('glass rounded-2xl p-4 text-sm transition active:scale-[0.99]', onRowClick && 'cursor-pointer')}>
+            {head && (
+              <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1 font-medium text-slate-900">{cell(head, r)}</div>
+                {onRowClick && <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-slate-300" />}
+              </div>
+            )}
+            {details.length > 0 && (
+              <dl className="mt-2.5 space-y-1.5">
+                {details.map((c) => {
+                  const v = cell(c, r);
+                  if (v == null || v === false || v === '' || v === '—') return null;
+                  return (
+                    <div key={c.key} className="flex items-start justify-between gap-3">
+                      <dt className="shrink-0 pt-px text-[11px] font-semibold uppercase tracking-wide text-slate-400">{c.label}</dt>
+                      <dd className="min-w-0 text-right text-slate-700 [&>*]:ml-auto">{v}</dd>
+                    </div>
+                  );
+                })}
+              </dl>
+            )}
+            {actions.length > 0 && <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-slate-200/60 pt-3" onClick={(e) => e.stopPropagation()}>{actions.map((c) => <div key={c.key}>{cell(c, r)}</div>)}</div>}
+          </li>
+        )) : <li className="glass rounded-2xl px-3 py-8 text-center text-sm text-slate-400">{empty}</li>}
+      </ul>
+    </>
+  );
+}
+
+// Filter bar: all controls in a grid on larger screens; on phones only the first control
+// (usually search) is shown with a "Filters" button that reveals the rest.
+export function FilterBar({ children, className, cols = 'sm:grid-cols-2 lg:grid-cols-4', activeCount = 0, plain = false }) {
+  const [open, setOpen] = useState(false);
+  const [first, ...more] = Children.toArray(children);
+  return (
+    <div className={cx('mb-4 grid grid-cols-[minmax(0,1fr)_auto] gap-3', !plain && 'glass rounded-2xl p-3', cols, className)}>
+      <div className="min-w-0">{first}</div>
+      {more.length > 0 && (
+        <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
+          className={cx('inline-flex items-center gap-1.5 self-stretch rounded-lg px-3 text-sm font-medium ring-1 transition sm:hidden', open || activeCount ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white/70 text-slate-700 ring-slate-900/10')}>
+          <SlidersHorizontal className="h-4 w-4" />{activeCount > 0 ? activeCount : 'Filters'}
+        </button>
+      )}
+      {more.map((c, i) => <div key={i} className={cx('col-span-2 min-w-0 sm:col-span-1', open ? 'block' : 'hidden sm:block')}>{c}</div>)}
     </div>
   );
 }

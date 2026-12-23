@@ -152,6 +152,29 @@ router.put('/settings/:key', requirePerm('settings', 'update'), ah(async (req, r
 // ── site configuration: public-portal branding, texts and images (one key per field, `site.*`) ──
 const siteImgUpload = uploader({ kinds: ['image'], maxMb: 5 });
 const SITE_KEY = /^site\.[A-Za-z0-9_]{1,60}$/;
+// ---- Email (SMTP) test: system admins only, and only to approved recipients ----
+router.get('/email/verify', requirePerm('settings', 'read'), ah(async (_req, res) => {
+  const { verifyMail } = require('../lib/mailer');
+  res.json(await verifyMail());
+}));
+router.post('/email/test', requirePerm('settings', 'update'), ah(async (req, res) => {
+  const { sendMail, verifyMail } = require('../lib/mailer');
+  const config = require('../lib/config');
+  const allowed = [req.user.email, config.smtp.user].filter(Boolean).map((e) => e.toLowerCase());
+  const to = String(req.body?.email || req.user.email || '').trim().toLowerCase();
+  if (!allowed.includes(to)) return res.status(400).json({ success: false, message: 'Test emails can only go to your own account email or the SMTP mailbox.' });
+  const check = await verifyMail();
+  if (!check.ok) return res.status(502).json({ success: false, message: `SMTP connection failed: ${check.message}` });
+  try {
+    const info = await sendMail({ to, subject: 'BJAS SMTP test', text: 'SMTP configuration is working. This test was sent from the BJAS system admin.' });
+    await audit(req, 'EMAIL_TEST', { entityType: 'SYSTEM', after: { to } });
+    res.json({ success: true, message: `Test email sent to ${to}`, messageId: info.messageId });
+  } catch (e) {
+    console.error('SMTP Error:', e.message);
+    res.status(502).json({ success: false, message: `Failed to send test email: ${e.message}` });
+  }
+}));
+
 router.get('/site-config', requirePerm('settings', 'read'), ah(async (_req, res) => {
   const rows = await prisma.systemSetting.findMany({ where: { key: { startsWith: 'site.' } } });
   res.json(Object.fromEntries(rows.map((r) => [r.key.slice(5), r.value])));

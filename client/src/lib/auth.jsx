@@ -15,7 +15,15 @@ export function AuthProvider({ children }) {
 
   const refresh = useCallback(async () => {
     if (!session.token) { setState({ loading: false, user: null, roles: [], activeRole: null }); return; }
-    try { applySession(await api.get('/auth/me')); } catch { session.token = null; setState({ loading: false, user: null, roles: [], activeRole: null }); }
+    // Only an authentication failure ends the session. Network drops, rate limits or server
+    // hiccups (common on mobile data) are retried with back-off instead of signing the user out.
+    for (const wait of [0, 1000, 3000, 6000, 10000]) {
+      if (wait) await new Promise((r) => setTimeout(r, wait));
+      try { applySession(await api.get('/auth/me')); return; } catch (e) {
+        if (e?.status === 401 || e?.status === 403) { session.token = null; break; }
+      }
+    }
+    setState({ loading: false, user: null, roles: [], activeRole: null });
   }, [applySession]);
 
   useEffect(() => { refresh(); }, [refresh]);

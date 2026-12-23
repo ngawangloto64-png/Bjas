@@ -5,7 +5,7 @@ import { useApi, useMaster } from '../../lib/hooks';
 import { ROLE_LABELS } from '../../lib/format';
 import { useAuth } from '../../lib/auth';
 import {
-  Badge, Button, Card, ErrorBox, Grid, Input, Modal, MultiSelect, Notice, PageHeader, Pager, PhoneInput, Select, Spinner, Table, useAction,
+  Badge, Button, Card, ErrorBox, Grid, Input, Modal, MultiSelect, Notice, PageHeader, Pager, PhoneInput, Select, Spinner, Table, useAction, FilterBar,
 } from '../../components/ui';
 import { IdentityFields } from '../../components/workflow';
 
@@ -156,11 +156,11 @@ export default function Users() {
     <div>
       <PageHeader title="Users" subtitle="Create users, assign roles and specialisations, activate or deactivate accounts" actions={<Button icon={Plus} onClick={() => setCreating(true)}>Create user</Button>} />
       <Card>
-        <div className="mb-4 grid gap-3 sm:grid-cols-3">
+        <FilterBar plain cols="sm:grid-cols-3" activeCount={[filters.role, filters.active].filter(Boolean).length}>
           <Input placeholder="Search name, email or CID" value={filters.q} onChange={(e) => setF({ q: e.target.value })} />
           <Select value={filters.role} onChange={(e) => setF({ role: e.target.value })} placeholder="All roles" options={(roles || []).map((r) => ({ value: r.code, label: ROLE_LABELS[r.code] || r.name }))} />
           <Select value={filters.active} onChange={(e) => setF({ active: e.target.value })} placeholder="Any status" options={[{ value: 'true', label: 'Active' }, { value: 'false', label: 'Inactive' }]} />
-        </div>
+        </FilterBar>
         <ErrorBox error={error} />
         {loading && !data ? <Spinner /> : <Table columns={columns} rows={data?.rows || []} />}
         <Pager page={page} pageSize={25} total={data?.total || 0} onPage={setPage} />

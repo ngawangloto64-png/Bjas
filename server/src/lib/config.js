@@ -6,7 +6,7 @@ module.exports = {
   jwtSecret: env.JWT_SECRET || 'dev-secret',
   jwtExpiresIn: env.JWT_EXPIRES_IN || '8h',
   smtp: { host: env.SMTP_HOST, port: Number(env.SMTP_PORT || 587), user: env.SMTP_USER, pass: env.SMTP_PASS },
-  mailFrom: env.MAIL_FROM || 'BJAS <no-reply@bjas.gov.bt>',
+  mailFrom: env.MAIL_FROM || env.SMTP_FROM || 'BJAS <no-reply@bjas.gov.bt>',
   ndiMode: env.NDI_MODE || 'mock',
   dcrcMode: env.DCRC_MODE || 'mock',
   zestMode: env.ZEST_MODE || 'mock',

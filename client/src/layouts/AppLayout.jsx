@@ -40,6 +40,7 @@ function navFor(role, can) {
       { to: '/app/admin/endorsement', label: 'Endorsement letter', icon: Stamp }, { to: '/app/admin/cms', label: 'Website content', icon: Megaphone },
       { to: '/app/admin/site-config', label: 'Site configuration', icon: Palette },
       { to: '/app/publish/volumes', label: 'Volumes & issue covers', icon: Library },
+      { to: '/app/publish/articles', label: 'Published articles', icon: BookOpen },
       { to: '/app/events', label: 'Calls / events', icon: CalendarDays }, { to: '/app/manuscripts', label: 'Manuscripts', icon: FileText },
       { to: '/app/proposals', label: 'Proposals', icon: FlaskConical }, { to: '/app/abstracts', label: 'Abstracts', icon: ScrollText },
       { to: '/app/admin/report-schedules', label: 'Scheduled reports', icon: Gauge }, { to: '/app/admin/audit', label: 'Audit trail', icon: Settings },
@@ -159,6 +160,37 @@ function Rail({ items, badges, user, onExpand }) {
   );
 }
 
+// Phones & tablets: app-style bottom tab bar – dashboard + the role's first three pages + "More" (drawer)
+function BottomBar({ items, badges, onMore, moreOpen }) {
+  const tabs = items.slice(0, 4);
+  const short = (l) => {
+    const t = l.replace(/^(My|Published|Registration) /, '').split(/ [&(–-] /)[0].split(' / ')[0];
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  };
+  return (
+    <nav aria-label="Quick navigation" className="glass-strong fixed inset-x-3 bottom-3 z-30 rounded-[26px] px-1.5 py-1.5 shadow-[0_18px_40px_-12px_rgba(15,23,42,0.45)] lg:hidden" style={{ marginBottom: 'env(safe-area-inset-bottom)' }}>
+      <ul className="grid grid-cols-5">
+        {tabs.map(({ to, label, icon: Icon, end }) => (
+          <li key={to}>
+            <NavLink to={to} end={end ?? to === '/app'}
+              className={({ isActive }) => cx('relative flex flex-col items-center gap-0.5 rounded-2xl px-1 py-1.5 text-[10px] font-medium transition', isActive ? 'bg-[#ffffff] text-[#0f172a] shadow-[0_6px_14px_-6px_rgba(15,23,42,0.4)]' : 'text-slate-500')}>
+              <Icon className="h-5 w-5" />
+              <span className="w-full truncate text-center">{short(label)}</span>
+              {badges[to] > 0 && <span className="absolute right-2 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#e5483a] px-1 text-[9px] font-bold text-white ring-2 ring-white">{badges[to] > 99 ? '99+' : badges[to]}</span>}
+            </NavLink>
+          </li>
+        ))}
+        <li>
+          <button type="button" onClick={onMore} aria-expanded={moreOpen}
+            className={cx('flex w-full flex-col items-center gap-0.5 rounded-2xl px-1 py-1.5 text-[10px] font-medium transition', moreOpen ? 'bg-[#ffffff] text-[#0f172a]' : 'text-slate-500')}>
+            <Menu className="h-5 w-5" /><span>More</span>
+          </button>
+        </li>
+      </ul>
+    </nav>
+  );
+}
+
 export default function AppLayout() {
   const auth = useAuth();
   const { user, roles, activeRole, loading, switchRole, signOut, can } = auth;
@@ -204,6 +236,15 @@ export default function AppLayout() {
         ))}
       </ul>
       <div className="space-y-1 border-t border-slate-900/5 p-3">
+        {!onCollapse && roles.length > 1 && (
+          <label className="mb-1 block px-1 sm:hidden">
+            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-400">Acting as</span>
+            <select value={activeRole || ''} onChange={(e) => { switchRole(e.target.value); nav('/app'); }}
+              className="glass-input w-full rounded-xl border border-white/80 px-3 py-2 text-sm font-medium text-brand-700 ring-1 ring-slate-900/5">
+              {roles.map((r) => <option key={r.code} value={r.code}>{ROLE_LABELS[r.code] || r.name}</option>)}
+            </select>
+          </label>
+        )}
         <Link to="/" className="flex items-center gap-3 rounded-2xl px-3 py-2 text-sm text-slate-600 transition hover:bg-white/60 hover:text-slate-900"><Globe className="h-[18px] w-[18px]" />Public portal</Link>
         <Link to="/app/profile" className="flex items-center gap-3 rounded-2xl bg-white/50 px-2.5 py-2 ring-1 ring-slate-900/5 transition hover:bg-white/70">
           <span className="relative shrink-0">
@@ -217,6 +258,12 @@ export default function AppLayout() {
             <span className="block truncate text-xs text-slate-500">{ROLE_LABELS[activeRole] || activeRole}</span>
           </span>
         </Link>
+        {!onCollapse && (
+          <button type="button" onClick={() => { setMobile(false); setConfirmLogout(true); }}
+            className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-sm font-medium text-red-600 transition hover:bg-red-50 sm:hidden">
+            <LogOut className="h-[18px] w-[18px]" />Sign out
+          </button>
+        )}
       </div>
     </nav>
   );
@@ -231,13 +278,20 @@ export default function AppLayout() {
       {mobile && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setMobile(false)} />
-          <aside className="glass-strong absolute inset-y-2 left-2 w-[272px] overflow-hidden rounded-[30px]">{sidebar(null)}</aside>
+          <aside className="glass-strong absolute inset-y-2 left-2 w-[min(300px,85vw)] animate-[bjas-drawer_0.25s_ease-out] overflow-hidden rounded-[30px]">{sidebar(null)}</aside>
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="glass-strong sticky top-3 z-20 mx-3 mt-3 flex items-center gap-3 rounded-2xl px-4 py-2.5 sm:mx-6 lg:ml-0">
-          <button className="rounded p-1.5 lg:hidden" onClick={() => setMobile(true)} aria-label="Open menu">{mobile ? <X /> : <Menu />}</button>
-          <div className="flex min-w-0 items-center gap-2">
+          <button className="hidden rounded p-1.5 sm:block lg:hidden" onClick={() => setMobile(true)} aria-label="Open menu">{mobile ? <X /> : <Menu />}</button>
+          <Link to="/app" className="flex min-w-0 items-center gap-2.5 sm:hidden" aria-label="Dashboard">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[radial-gradient(circle_at_30%_25%,#c7d2fe,#6d5dfc_45%,#1f4e79)] text-[9px] font-bold text-white shadow-md shadow-indigo-500/30 ring-2 ring-white/70">BJAS</span>
+            <span className="min-w-0 leading-tight">
+              <span className="block truncate text-sm font-semibold text-slate-900">{(user.name || '').split(/\s+/).find((w) => !/^(dr|prof|dasho|mr|ms|mrs)\.?$/i.test(w)) || user.name}</span>
+              <span className="block truncate text-[11px] text-slate-500">{ROLE_LABELS[activeRole] || activeRole}</span>
+            </span>
+          </Link>
+          <div className="hidden min-w-0 items-center gap-2 sm:flex">
             <span className="hidden text-xs text-slate-500 sm:inline">Acting as</span>
             <select
               value={activeRole || ''}
@@ -251,14 +305,15 @@ export default function AppLayout() {
           <div className="ml-auto flex items-center gap-1">
             <ThemeToggle className="mr-1" />
             <Notifications />
-            <Link to="/app/profile" className="flex items-center gap-2 rounded-full px-2 py-1 text-sm text-slate-700 transition hover:bg-white/70">
+            <Link to="/app/profile" className="hidden items-center gap-2 rounded-full px-2 py-1 text-sm text-slate-700 transition hover:bg-white/70 sm:flex">
               {user.image ? <img src={`/api/public/uploads/${user.image}`} alt="" className="h-7 w-7 rounded-full object-cover" /> : <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-100 text-brand-700"><User className="h-4 w-4" /></span>}
               <span className="hidden max-w-[10rem] truncate md:inline">{user.name}</span>
             </Link>
-            <button onClick={() => setConfirmLogout(true)} className="rounded-full p-2 text-slate-500 transition hover:bg-red-50 hover:text-red-600" title="Sign out" aria-label="Sign out"><LogOut className="h-5 w-5" /></button>
+            <button onClick={() => setConfirmLogout(true)} className="hidden rounded-full p-2 text-slate-500 sm:block transition hover:bg-red-50 hover:text-red-600" title="Sign out" aria-label="Sign out"><LogOut className="h-5 w-5" /></button>
           </div>
         </header>
-        <main className="flex-1 p-4 sm:p-6 lg:pl-3"><Outlet key={activeRole} /></main>
+        <main className="flex-1 p-4 pb-28 sm:p-6 sm:pb-28 lg:pb-6 lg:pl-3"><Outlet key={activeRole} /></main>
+        <BottomBar items={items} badges={badges} onMore={() => setMobile(true)} moreOpen={mobile} />
         <Modal
           open={confirmLogout}
           title="Sign out?"

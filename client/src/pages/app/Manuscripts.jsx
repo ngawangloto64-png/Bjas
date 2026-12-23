@@ -3,7 +3,7 @@ import { Upload, X } from 'lucide-react';
 import { useApi, useMaster } from '../../lib/hooks';
 import { useAuth } from '../../lib/auth';
 import { fmtDate } from '../../lib/format';
-import { Badge, Button, ErrorBox, Input, LinkButton, PageHeader, Pager, Select, Spinner, StatusBadge, Table } from '../../components/ui';
+import { Badge, Button, ErrorBox, Input, LinkButton, PageHeader, Pager, Select, Spinner, StatusBadge, Table, FilterBar } from '../../components/ui';
 import { DueChip } from '../../components/workflow';
 
 export const MS_STATUSES = [
@@ -42,7 +42,7 @@ export default function Manuscripts() {
     { key: 'status', label: 'Status', render: (r) => <StatusBadge code={r.status} label={r.statusLabel} /> },
     ...(isReviewer ? [{ key: 'reviewStatus', label: 'My review', render: (r) => <Badge tone={r.reviewStatus === 'SUBMITTED' ? 'green' : 'blue'}>{r.reviewStatus === 'SUBMITTED' ? 'Submitted' : 'Pending'}</Badge> }] : []),
     { key: 'submittedAt', label: 'Submitted', className: 'whitespace-nowrap', render: (r) => fmtDate(r.submittedAt) },
-    { key: 'dueAt', label: 'Due', render: (r) => <DueChip dueAt={isReviewer ? r.reviewDue : r.dueAt} done={isReviewer && r.reviewStatus === 'SUBMITTED'} /> || '—' },
+    { key: 'dueAt', label: 'Due', render: (r) => ((isReviewer ? r.reviewDue : r.dueAt) ? <DueChip dueAt={isReviewer ? r.reviewDue : r.dueAt} done={isReviewer && r.reviewStatus === 'SUBMITTED'} /> : null) },
   ];
 
   const activeFilters = FILTERS.filter((k) => sp.get(k));
@@ -53,7 +53,7 @@ export default function Manuscripts() {
         subtitle={isReviewer ? 'Manuscripts assigned to you for double-blind review' : 'Track every manuscript through the editorial workflow'}
         actions={isAuthor && <LinkButton to="/submit" icon={Upload}>Upload manuscript</LinkButton>}
       />
-      <div className="mb-4 grid gap-3 glass rounded-2xl p-3 sm:grid-cols-2 lg:grid-cols-4">
+      <FilterBar activeCount={activeFilters.length}>
         <Input placeholder={isReviewer ? 'Search ID or title' : 'Search ID, title or author'} defaultValue={sp.get('q') || ''} onKeyDown={(e) => e.key === 'Enter' && set('q', e.target.value)} onBlur={(e) => e.target.value !== (sp.get('q') || '') && set('q', e.target.value)} />
         {multiStatus ? (
           <div className="flex items-center gap-2 rounded-md border border-slate-300 px-3 py-1.5 text-sm">
@@ -71,7 +71,7 @@ export default function Manuscripts() {
           <Select value={sp.get('isBhutanese') || ''} onChange={(e) => set('isBhutanese', e.target.value)} placeholder="Bhutanese & international" options={[{ value: 'true', label: 'Bhutanese' }, { value: 'false', label: 'Non-Bhutanese' }]} />
         )}
         {activeFilters.length > 0 && <Button variant="ghost" onClick={() => setSp({}, { replace: true })}>Clear filters</Button>}
-      </div>
+      </FilterBar>
       <ErrorBox error={error} />
       {loading && !data ? <Spinner /> : (
         <>
