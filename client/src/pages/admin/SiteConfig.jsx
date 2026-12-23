@@ -34,7 +34,7 @@ function ImageSetting({ field, value, onChange }) {
     <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-start">
       <FilePicker label={field.label} accept=".png,.jpg,.jpeg,.webp" hint={field.hint} onFiles={upload} disabled={busy} />
       <div className="flex flex-col items-center gap-2 sm:pt-6">
-        <div className={cx('flex items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-slate-400', field.aspect === 'portrait' ? 'h-32 w-[92px]' : 'h-20 w-20')}>
+        <div className={cx('flex items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-slate-400', field.aspect === 'portrait' ? 'h-32 w-[92px]' : field.aspect === 'wide' ? 'h-16 w-72 max-w-full' : 'h-20 w-20')}>
           {src ? (field.aspect === 'portrait' ? <CoverImage src={src} alt={`${field.label} preview`} /> : <img src={src} alt={`${field.label} preview`} className="h-full w-full object-contain" />) : <ImagePlus className="h-6 w-6" />}
         </div>
         {value && <Button size="sm" variant="ghost" icon={Trash2} onClick={() => onChange('')}>Remove</Button>}

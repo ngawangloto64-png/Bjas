@@ -8,12 +8,18 @@ export const SITE_SCHEMA = [
   {
     group: 'Journal identity', description: 'Name, logo and publisher shown in the header, footer and page titles.',
     fields: [
-      { key: 'journalName', label: 'Journal name', def: 'Bhutan Journal of Animal Science' },
-      { key: 'shortName', label: 'Short name / acronym', def: 'BJAS', hint: 'Shown in the logo tile when no logo image is uploaded, and on the book spine.' },
-      { key: 'logo', label: 'Logo image', type: 'image', hint: 'Square image works best. Leave empty to use the acronym tile.' },
-      { key: 'tagline', label: 'Header tagline', def: 'Peer-reviewed · Open access · Published annually since 2016' },
+      { key: 'journalName', label: 'Journal name', def: 'Bhutan Journal of Animal Science', hint: 'Used in the browser tab title, footer and page headings. The public header shows the Header banner instead.' },
+      { key: 'shortName', label: 'Short name / acronym', def: 'BJAS', hint: 'Shown on the book spine and in page headings.' },
+      { key: 'logo', label: 'Logo image', type: 'image', hint: 'Square image works best. Shown in the signed-in dashboard (the public header uses the Header banner). Leave empty to use the BJAS badge.' },
+      { key: 'tagline', label: 'Header tagline', hint: 'Shown under the banner in the public header.', def: 'Peer-reviewed · Open access · Published annually since 2016' },
       { key: 'issn', label: 'ISSN', def: '2520-0194' },
       { key: 'publisherLine', label: 'Top bar publisher line', def: 'National Livestock Research Centre · Department of Livestock · Ministry of Agriculture and Livestock' },
+    ],
+  },
+  {
+    group: 'Header banner', description: 'The wide picture banner shown as the logo at the top of every public page. It replaces the journal name there.',
+    fields: [
+      { key: 'bannerImage', label: 'Banner image', type: 'image', aspect: 'wide', hint: 'A wide, short image works best (about 5.5 : 1, for example 1920 × 345). Leave empty to use the default BJAS banner.' },
     ],
   },
   {

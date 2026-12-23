@@ -4,7 +4,7 @@ import { Bar, BarChart, CartesianGrid, Cell, Label, Legend, Pie, PieChart, Respo
 import { Clock, Download, Search } from 'lucide-react';
 import { api, session } from '../lib/api';
 import { daysLeft, fmtDate } from '../lib/format';
-import { Badge, Button, Grid, Input, Modal, Notice, PhoneInput, Select, Textarea, YesNo, cx, useAction } from './ui';
+import { Badge, Button, Checkbox, Grid, Input, Modal, Notice, PhoneInput, Select, Textarea, YesNo, cx, useAction } from './ui';
 import { useMaster } from '../lib/hooks';
 
 /**
@@ -62,7 +62,7 @@ export function DueChip({ dueAt, done }) {
  *          academicQualification, email, alternativeEmail, contactCountryCode, contactNumber, affiliation, orcid, lockedFields }
  * Bhutanese → CID lookup through DCRC/ZESt (fields become read-only); otherwise manual entry.
  */
-export function IdentityFields({ value, onChange, showOrcid, showAltEmail, splitName, lockBhutanese = true, requireAffiliation = true, disabled }) {
+export function IdentityFields({ value, onChange, showOrcid, showAltEmail, splitName, lockBhutanese = true, requireAffiliation = true, disabled, allowManualCid }) {
   const v = value || {};
   const set = (patch) => onChange({ ...v, ...patch });
   const countries = useMaster('COUNTRY');
@@ -71,8 +71,8 @@ export function IdentityFields({ value, onChange, showOrcid, showAltEmail, split
   const ro = (f) => disabled || (lockBhutanese && locked.has(f));
   const lookup = async () => {
     const r = await run(() => api.get(`/auth/lookup/cid/${v.cid}`));
-    if (!r?.found) { set({ lockedFields: [], name: '' }); throw Object.assign(new Error('CID not found'), {}); }
-    set({ name: r.citizen.name, country: 'Bhutan', ...(r.employee ? { agency: r.employee.agency, division: r.employee.division, designation: r.employee.designation, academicQualification: r.employee.academicQualification } : {}), lockedFields: r.lockedFields, identitySource: r.employee ? 'ZEST' : 'DCRC' });
+    if (!r?.found) { set({ lockedFields: [], name: '', cidNotFound: true, manualIdentity: false }); throw Object.assign(new Error('CID not found'), {}); }
+    set({ cidNotFound: false, manualIdentity: false, name: r.citizen.name, country: 'Bhutan', ...(r.employee ? { agency: r.employee.agency, division: r.employee.division, designation: r.employee.designation, academicQualification: r.employee.academicQualification } : {}), lockedFields: r.lockedFields, identitySource: r.employee ? 'ZEST' : 'DCRC' });
   };
   return (
     <div className="space-y-4">
@@ -84,10 +84,16 @@ export function IdentityFields({ value, onChange, showOrcid, showAltEmail, split
       {v.isBhutanese === true && (
         <Grid cols={2}>
           <div className="flex items-end gap-2">
-            <Input label="CID" required className="flex-1" inputMode="numeric" maxLength={11} value={v.cid || ''} disabled={disabled || locked.has('cid')} onChange={(e) => set({ cid: e.target.value.replace(/\D/g, ''), lockedFields: [] })} />
+            <Input label="CID" required className="flex-1" inputMode="numeric" maxLength={11} value={v.cid || ''} disabled={disabled || locked.has('cid')} onChange={(e) => set({ cid: e.target.value.replace(/\D/g, ''), lockedFields: [], cidNotFound: false, manualIdentity: false })} />
             {!locked.has('cid') && !disabled && (session.token || session.guestToken) && <Button variant="secondary" icon={Search} loading={busy} disabled={(v.cid || '').length !== 11} onClick={() => lookup().catch(() => {})}>Fetch</Button>}
           </div>
-          <Input label="Name" required value={v.name || ''} readOnly={ro('name')} onChange={(e) => set({ name: e.target.value })} hint={locked.has('name') ? 'Retrieved from DCRC/NDI' : undefined} />
+          {v.cidNotFound && (
+            <div className="sm:col-span-2 space-y-2">
+              <Notice tone="amber">This CID was not found in DCRC.{allowManualCid ? ' If you have checked the CID card, you can enter the name yourself. The user will be marked as not DCRC-verified.' : ' Check the number and try again.'}</Notice>
+              {allowManualCid && <Checkbox label="Enter the name manually (not DCRC-verified)" checked={!!v.manualIdentity} disabled={disabled} onChange={(e) => set({ manualIdentity: e.target.checked, identitySource: e.target.checked ? 'MANUAL' : undefined })} />}
+            </div>
+          )}
+          <Input label="Name" required value={v.name || ''} readOnly={ro('name') || (allowManualCid && v.cidNotFound && !v.manualIdentity)} onChange={(e) => set({ name: e.target.value })} hint={locked.has('name') ? 'Retrieved from DCRC/NDI' : v.manualIdentity ? 'Entered manually – as written on the CID card' : undefined} />
           <Input label="Country" required value={v.country || 'Bhutan'} readOnly />
           <Input label="Agency" required={requireAffiliation} value={v.agency || ''} readOnly={ro('agency')} onChange={(e) => set({ agency: e.target.value })} hint={locked.has('agency') ? 'Retrieved from ZESt' : undefined} />
           {v.division !== undefined && <Input label="Division" value={v.division || ''} readOnly={ro('division')} onChange={(e) => set({ division: e.target.value })} />}

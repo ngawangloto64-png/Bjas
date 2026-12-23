@@ -31,11 +31,40 @@ async function setSpecialisations(userId, ids = []) {
   for (const id of [...new Set(ids.map(Number))]) await prisma.userSpecialisation.create({ data: { userId, categoryId: id } });
 }
 
-async function buildIdentity(b) {
+// opts.allowManual: an admin may enter the name by hand when DCRC cannot confirm the CID
+// opts.trustNdi: registration requests already verified through Bhutan NDI keep that identity
+async function buildIdentity(b, opts = {}) {
   if (b.isBhutanese) {
     if (!/^\d{11}$/.test(String(b.cid || ''))) throw bad('Enter a valid 11-digit CID');
-    const citizen = await fetchCitizen(String(b.cid));
-    if (!citizen) throw bad('CID could not be validated with DCRC');
+    if (opts.trustNdi && b.identitySource === 'NDI' && b.name) {
+      const emp = await fetchEmployee(String(b.cid)).catch(() => null);
+      return {
+        isBhutanese: true, cid: String(b.cid), name: String(b.name), country: 'Bhutan',
+        agency: emp?.agency || b.agency || null, division: emp?.division || b.division || null, designation: emp?.designation || b.designation || null,
+        academicQualification: emp?.academicQualification || b.academicQualification || null, eid: emp?.eid || null,
+        identitySource: 'NDI', lockedFields: ['cid', 'name', 'country', ...(emp ? ['agency', 'division', 'designation', 'academicQualification'] : [])],
+      };
+    }
+    let citizen = null;
+    let dcrcDown = false;
+    try { citizen = await fetchCitizen(String(b.cid)); } catch (e) { dcrcDown = true; console.warn('DCRC lookup failed:', e.message); }
+    if (!citizen) {
+      if (!(opts.allowManual && b.manualIdentity === true)) {
+        throw bad(dcrcDown
+          ? 'DCRC is not reachable right now. Tick "Enter the name manually" to add this user without the DCRC check.'
+          : opts.allowManual
+            ? 'CID could not be validated with DCRC. Tick "Enter the name manually" to add this user without the DCRC check.'
+            : 'CID could not be validated with DCRC');
+      }
+      const name = String(b.name || '').trim().replace(/\s+/g, ' ');
+      if (name.length < 2 || name.length > 120) throw bad('Enter the full name as on the CID card');
+      return {
+        isBhutanese: true, cid: String(b.cid), name, country: 'Bhutan',
+        agency: b.agency || null, division: b.division || null, designation: b.designation || null,
+        academicQualification: b.academicQualification || null,
+        identitySource: 'MANUAL', lockedFields: [],
+      };
+    }
     const emp = await fetchEmployee(String(b.cid)).catch(() => null);
     return {
       isBhutanese: true, cid: String(b.cid), name: citizen.name, country: 'Bhutan',
@@ -51,11 +80,11 @@ async function buildIdentity(b) {
   };
 }
 
-async function createUser(req, b, roleCodes) {
+async function createUser(req, b, roleCodes, opts = {}) {
   const email = String(b.email || '').trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw bad('Enter a valid email');
   if (!roleCodes?.length) throw bad('Assign at least one role');
-  const identity = await buildIdentity(b);
+  const identity = await buildIdentity(b, opts);
   if (await assertUnique({ email, cid: identity.cid })) throw bad('A user with these details cannot be created. Check the email/CID or search existing users.');
   if ((roleCodes.includes('REVIEWER') || roleCodes.includes('EDITORIAL_BOARD')) && !(b.specialisationIds || []).length) throw bad('Reviewers and Editorial Board Members need at least one area of specialisation');
   const tempPassword = crypto.randomBytes(9).toString('base64url');
@@ -64,8 +93,17 @@ async function createUser(req, b, roleCodes) {
   });
   await setRoles(user.id, roleCodes);
   await setSpecialisations(user.id, b.specialisationIds || []);
-  await notifyUser(user, { title: 'Your BJAS account', body: `An account has been created for you on the Bhutan Journal of Animal Science system.\nRoles: ${roleCodes.join(', ')}\nLogin email: ${email}\nTemporary password: ${tempPassword}\nYou must change your password at first login.${identity.isBhutanese ? ' You can also sign in with Bhutan NDI.' : ''}`, link: '/login' });
-  await audit(req, 'USER_CREATE', { entityType: 'USER', entityId: user.id, after: { email, roles: roleCodes } });
+  const roleRows = await prisma.role.findMany({ where: { code: { in: roleCodes } }, select: { code: true, name: true } });
+  const roleNames = roleCodes.map((c) => roleRows.find((r) => r.code === c)?.name || c);
+  const { welcomeEmail } = require('../lib/emailTemplates');
+  // the temporary password goes only into the email, never into the stored notification
+  await notifyUser(user, {
+    title: 'Your BJAS account',
+    body: `An account has been created for you on the Bhutan Journal of Animal Science system.\nRoles: ${roleNames.join(', ')}\nLogin email: ${email}\nYour temporary password was sent to this email address and must be changed at first login.`,
+    link: '/login',
+    mail: welcomeEmail({ name: user.name, email, roleNames, tempPassword, ndi: !!identity.isBhutanese }),
+  });
+  await audit(req, 'USER_CREATE', { entityType: 'USER', entityId: user.id, after: { email, roles: roleCodes, identitySource: identity.identitySource, ...(identity.isBhutanese && identity.identitySource === 'MANUAL' ? { dcrcVerified: false } : {}) } });
   return user;
 }
 
@@ -101,7 +139,7 @@ router.get('/pool', requireAuth, ah(async (req, res) => {
 }));
 
 router.post('/', requirePerm('users', 'create'), ah(async (req, res) => {
-  const user = await createUser(req, req.body, req.body.roles);
+  const user = await createUser(req, req.body, req.body.roles, { allowManual: true });
   res.status(201).json(out(await prisma.user.findUnique({ where: { id: user.id }, include: userInclude })));
 }));
 
@@ -172,7 +210,7 @@ router.post('/registration-requests/:id/decide', requireRole('EIC', 'SYSTEM_ADMI
   const approve = !!req.body.approve;
   if (approve) {
     const d = r.data;
-    const user = await createUser(req, { ...d, specialisationIds: req.body.specialisationIds || d.specialisationIds }, [r.requestedRole]);
+    const user = await createUser(req, { ...d, specialisationIds: req.body.specialisationIds || d.specialisationIds }, [r.requestedRole], { trustNdi: true });
     await prisma.registrationRequest.update({ where: { id: r.id }, data: { status: 'APPROVED', decidedById: req.user.id, decidedAt: new Date(), remarks: req.body.remarks } });
     return res.json({ ok: true, userId: user.id });
   }

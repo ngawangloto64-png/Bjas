@@ -12,7 +12,16 @@ function getTransport() {
 }
 
 async function sendMail({ to, subject, text, html, attachments }) {
-  const info = await getTransport().sendMail({ from: config.mailFrom, to, subject, text, html, attachments });
+  // Connections to the mail server occasionally drop; retry those, never a rejected message.
+  const TRANSIENT = ['ESOCKET', 'ECONNECTION', 'ETIMEDOUT', 'ECONNRESET', 'EDNS'];
+  let info;
+  for (let attempt = 1; ; attempt += 1) {
+    try { info = await getTransport().sendMail({ from: config.mailFrom, to, subject, text, html, attachments }); break; }
+    catch (e) {
+      if (attempt >= 3 || !TRANSIENT.includes(e.code)) throw e;
+      await new Promise((r) => setTimeout(r, 1500 * attempt));
+    }
+  }
   if (!config.smtp.host) console.log(`[mail:dev] to=${to} subject="${subject}"\n${text || ''}\n`);
   return info;
 }

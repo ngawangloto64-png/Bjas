@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import Logo from '../components/Logo';
 import { createPortal } from 'react-dom';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -128,9 +129,7 @@ function Rail({ items, badges, user, onExpand }) {
         className="mb-2 flex h-6 w-6 items-center justify-center rounded-full bg-white/70 text-slate-500 shadow-sm ring-1 ring-slate-900/5 transition hover:scale-110 hover:text-slate-800">
         <ChevronRight className="h-3.5 w-3.5" />
       </button>
-      <Link to="/" title="BJAS – public portal" className="group mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-[radial-gradient(circle_at_30%_25%,#c7d2fe,#6d5dfc_45%,#1f4e79)] text-[11px] font-bold text-white shadow-lg shadow-indigo-500/40 ring-2 ring-white/70 transition hover:scale-105">
-        BJAS
-      </Link>
+      <Link to="/" title="BJAS – public portal" className="mb-3 shrink-0 transition-transform duration-300 hover:scale-105"><Logo round className="h-[3.25rem] w-[3.25rem]" /></Link>
       <ul className="flex w-full flex-1 flex-col items-center gap-1.5 overflow-y-auto overflow-x-visible px-2 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {items.map(({ to, label, icon: Icon, end }) => (
           <li key={to}>
@@ -212,7 +211,7 @@ export default function AppLayout() {
   const sidebar = (onCollapse) => (
     <nav className="flex h-full flex-col" aria-label="Main navigation">
       <div className="flex items-center gap-3 px-4 pb-3 pt-4">
-        <Link to="/" title="BJAS – public portal" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[radial-gradient(circle_at_30%_25%,#c7d2fe,#6d5dfc_45%,#1f4e79)] text-[11px] font-bold text-white shadow-lg shadow-indigo-500/40 ring-2 ring-white/70">BJAS</Link>
+        <Link to="/" title="BJAS – public portal" className="shrink-0"><Logo round className="h-14 w-14" /></Link>
         <div className="min-w-0 flex-1 leading-tight">
           <p className="text-[13px] font-semibold text-slate-900">Journal &amp; Research</p>
           <p className="text-[11px] text-slate-500">Management System</p>
@@ -285,7 +284,7 @@ export default function AppLayout() {
         <header className="glass-strong sticky top-3 z-20 mx-3 mt-3 flex items-center gap-3 rounded-2xl px-4 py-2.5 sm:mx-6 lg:ml-0">
           <button className="hidden rounded p-1.5 sm:block lg:hidden" onClick={() => setMobile(true)} aria-label="Open menu">{mobile ? <X /> : <Menu />}</button>
           <Link to="/app" className="flex min-w-0 items-center gap-2.5 sm:hidden" aria-label="Dashboard">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[radial-gradient(circle_at_30%_25%,#c7d2fe,#6d5dfc_45%,#1f4e79)] text-[9px] font-bold text-white shadow-md shadow-indigo-500/30 ring-2 ring-white/70">BJAS</span>
+            <Logo round className="h-11 w-11" />
             <span className="min-w-0 leading-tight">
               <span className="block truncate text-sm font-semibold text-slate-900">{(user.name || '').split(/\s+/).find((w) => !/^(dr|prof|dasho|mr|ms|mrs)\.?$/i.test(w)) || user.name}</span>
               <span className="block truncate text-[11px] text-slate-500">{ROLE_LABELS[activeRole] || activeRole}</span>

@@ -31,16 +31,16 @@ function CreateUser({ open, onClose, roles, onSaved }) {
     if (identity.isBhutanese == null) return setErr('Select whether the user is Bhutanese');
     if (!roleCodes.length) return setErr('Assign at least one role');
     if (needSpec && !spec.length) return setErr('Reviewers and Editorial Board Members need at least one area of specialisation');
-    await run(() => api.post('/users', { ...identity, roles: roleCodes, specialisationIds: spec }), 'User created – account details emailed').then(() => { onSaved(); onClose(); }).catch((e) => setErr(e.message));
+    await run(() => api.post('/users', { ...identity, roles: roleCodes, specialisationIds: spec }), 'User created – account details emailed').then(() => { onSaved(); onClose(); }).catch((e) => { setErr(e.message); if (/manually/.test(e.message || '')) setIdentity((v) => ({ ...v, cidNotFound: true })); });
   };
   return (
     <Modal open={open} onClose={onClose} title="Create user" size="lg"
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={busy} onClick={save}>Create user</Button></>}>
       <div className="space-y-5">
-        <IdentityFields value={identity} onChange={setIdentity} splitName />
+        <IdentityFields value={identity} onChange={setIdentity} splitName allowManualCid />
         <RolePicker roles={roles} value={roleCodes} onChange={setRoleCodes} />
         {needSpec && <MultiSelect label="Areas of specialisation" required options={cats} value={spec} onChange={setSpec} hint="The user appears in the reviewer/editor assignment list for these categories" />}
-        <Notice>For Bhutanese users the CID is validated against DCRC and employee details are fetched from ZESt. A temporary password is emailed and must be changed at first login.</Notice>
+        <Notice>For Bhutanese users the CID is validated against DCRC and employee details are fetched from ZESt. If DCRC cannot find the CID, you can enter the name manually – the user is then marked as not DCRC-verified. A temporary password is emailed and must be changed at first login.</Notice>
         {err && <Notice tone="red">{err}</Notice>}
       </div>
     </Modal>
@@ -130,7 +130,7 @@ export default function Users() {
   const columns = [
     { key: 'name', label: 'Name', render: (u) => <div><p className="font-medium text-slate-800">{u.name}</p><p className="text-xs text-slate-500">{u.agency || u.affiliation || u.country}</p></div> },
     { key: 'email', label: 'Email' },
-    { key: 'cid', label: 'CID', render: (u) => u.cid || <span className="text-slate-400">—</span> },
+    { key: 'cid', label: 'CID', render: (u) => (u.cid ? <div>{u.cid}{u.isBhutanese && u.identitySource === 'MANUAL' && <div><Badge tone="amber">Not DCRC-verified</Badge></div>}</div> : <span className="text-slate-400">—</span>) },
     { key: 'roles', label: 'Roles', render: (u) => <div className="flex max-w-xs flex-wrap gap-1">{u.roles.map((r) => <Badge key={r} tone="blue">{ROLE_LABELS[r] || r}</Badge>)}</div> },
     { key: 'spec', label: 'Specialisation', render: (u) => <span className="text-xs text-slate-600">{u.specialisations.map((s) => s.label).join(', ') || '—'}</span> },
     { key: 'active', label: 'Status', render: (u) => <Badge tone={u.active ? 'green' : 'red'}>{u.active ? 'Active' : 'Inactive'}</Badge> },

@@ -35,7 +35,7 @@ export default function Forgot() {
           <form onSubmit={reset} className="space-y-4">
             <Notice>{info?.message}{info?.devOtp && <span className="block text-xs">Development code: <strong>{info.devOtp}</strong></span>}</Notice>
             <Input label="Verification code" inputMode="numeric" maxLength={6} required value={form.code} onChange={set('code')} />
-            <Input label="New password" type="password" autoComplete="new-password" required hint="At least 8 characters with letters and numbers" value={form.newPassword} onChange={set('newPassword')} />
+            <Input label="New password" type="password" autoComplete="new-password" required hint="At least 8 characters with letters and numbers. It must be different from your current password." value={form.newPassword} onChange={set('newPassword')} />
             <Input label="Confirm new password" type="password" autoComplete="new-password" required value={form.confirm} onChange={set('confirm')} />
             <ErrorBox error={err} />
             <Button type="submit" loading={busy} className="w-full">Reset password</Button>

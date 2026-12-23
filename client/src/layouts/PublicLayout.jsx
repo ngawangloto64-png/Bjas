@@ -95,7 +95,6 @@ function MenuSheet({ onClose, user }) {
 export default function PublicLayout() {
   const { user } = useAuth();
   const site = useSite();
-  const logo = site.img('logo');
   useEffect(() => { document.title = site.journalName; }, [site.journalName]);
   const [open, setOpen] = useState(false);
   const loc = useLocation();
@@ -111,14 +110,13 @@ export default function PublicLayout() {
       </div>
       <header className="glass-strong sticky top-0 z-30 rounded-none border-x-0 border-t-0">
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2.5 sm:gap-4 sm:py-4">
-          <Link to="/" className="flex min-w-0 items-center gap-3">
-            {logo
-              ? <img src={logo} alt="" className="h-10 w-10 shrink-0 rounded-2xl object-contain sm:h-12 sm:w-12" />
-              : <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-900 text-xs font-bold text-white shadow-lg shadow-brand-700/30 sm:h-12 sm:w-12 sm:text-sm">{site.shortName}</div>}
-            <div className="min-w-0">
-              <p className="line-clamp-2 text-[15px] font-semibold leading-tight text-brand-900 sm:truncate sm:text-lg">{site.journalName}</p>
-              <p className="hidden text-xs text-slate-500 sm:block">{site.tagline}</p>
-            </div>
+          {/* The banner is the journal's name and logo in one, so no separate title text.
+              Its artwork has a white background, hence the white plate (kept white in dark mode). */}
+          <Link to="/" aria-label={site.journalName} className="block min-w-0 flex-1">
+            <span data-keep-light className="block overflow-hidden rounded-lg bg-white p-1 shadow-sm ring-1 ring-slate-900/5 sm:rounded-xl sm:p-1.5">
+              <img src={site.img('bannerImage') || '/banner.jpg'} alt={site.journalName} width="1920" height="345" className="block h-auto w-full" />
+            </span>
+            <p className="mt-1 text-[10px] leading-tight text-slate-500 sm:mt-1.5 sm:text-xs">{site.tagline}</p>
           </Link>
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <ThemeToggle />

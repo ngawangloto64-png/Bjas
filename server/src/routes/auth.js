@@ -16,28 +16,35 @@ const { fetchEmployee } = require('../integrations/zest');
 const strict = rateLimit({ windowMs: 15 * 60_000, limit: Number(process.env.AUTH_RATE_LIMIT || 30), standardHeaders: true, legacyHeaders: false, message: { error: 'Too many attempts – try again later' } });
 
 const PASSWORD_RULE = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
+const SAME_PASSWORD = 'Your new password cannot be the same as your current password. Choose a different one.';
 const MAX_FAILED = 5;
 const LOCK_MINUTES = 15;
 
 function signAccess(user) { return jwt.sign({ sub: user.id, typ: 'access' }, config.jwtSecret, { expiresIn: config.jwtExpiresIn }); }
 function signGuest(payload) { return jwt.sign({ ...payload, typ: 'guest' }, config.jwtSecret, { expiresIn: '6h' }); }
 
-async function issueOtp({ email, userId = null, purpose }) {
+async function issueOtp({ email, userId = null, purpose, name }) {
   const code = String(crypto.randomInt(100000, 1000000));
   await prisma.otp.updateMany({ where: { email, purpose, usedAt: null }, data: { usedAt: new Date() } });
   await prisma.otp.create({ data: { email, userId, purpose, codeHash: await bcrypt.hash(code, 10), expiresAt: new Date(Date.now() + 10 * 60_000) } });
   const what = { LOGIN: 'sign-in', RESET: 'password reset', GUEST_SUBMISSION: 'email verification' }[purpose];
-  await notifyEmail(email, { title: `Your ${what} code`, body: `Your BJAS ${what} code is ${code}. It expires in 10 minutes. If you did not request this, ignore this email.` });
+  // the code itself goes only into the email, never into the stored notification
+  await notifyEmail(email, {
+    title: `Your ${what} code`,
+    body: `A BJAS ${what} code was sent to this email address. It expires in 10 minutes.`,
+    mail: require('../lib/emailTemplates').otpEmail({ purpose, code, name, minutes: 10 }),
+  });
   return config.devEchoOtp ? { devOtp: code } : {};
 }
 
-async function verifyOtp({ email, purpose, code }) {
+// consume: false checks the code but leaves it usable, so the caller can run further checks first
+async function verifyOtp({ email, purpose, code, consume = true }) {
   const otp = await prisma.otp.findFirst({ where: { email, purpose, usedAt: null, expiresAt: { gt: new Date() } }, orderBy: { id: 'desc' } });
   if (!otp) throw bad('The code is invalid or has expired');
   if (otp.attempts >= 5) { await prisma.otp.update({ where: { id: otp.id }, data: { usedAt: new Date() } }); throw bad('Too many incorrect attempts – request a new code'); }
   const ok = await bcrypt.compare(String(code || ''), otp.codeHash);
   if (!ok) { await prisma.otp.update({ where: { id: otp.id }, data: { attempts: { increment: 1 } } }); throw bad('The code is invalid or has expired'); }
-  await prisma.otp.update({ where: { id: otp.id }, data: { usedAt: new Date() } });
+  if (consume) await prisma.otp.update({ where: { id: otp.id }, data: { usedAt: new Date() } });
   return otp;
 }
 
@@ -75,7 +82,7 @@ router.post('/login', strict, ah(async (req, res) => {
     throw generic;
   }
   if (config.mfaEnabled) {
-    const extra = await issueOtp({ email, userId: user.id, purpose: 'LOGIN' });
+    const extra = await issueOtp({ email, userId: user.id, purpose: 'LOGIN', name: user.name });
     return res.json({ mfaRequired: true, email, ...extra });
   }
   res.json(await completeLogin(req, user, 'PASSWORD'));
@@ -139,7 +146,7 @@ router.post('/forgot', strict, ah(async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase();
   const user = await prisma.user.findUnique({ where: { email } });
   let extra = {};
-  if (user && user.active) extra = await issueOtp({ email, userId: user.id, purpose: 'RESET' });
+  if (user && user.active) extra = await issueOtp({ email, userId: user.id, purpose: 'RESET', name: user.name });
   res.json({ message: 'If the email is registered, a reset code has been sent.', ...extra });
 }));
 
@@ -147,12 +154,19 @@ router.post('/reset', strict, ah(async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase();
   const { code, newPassword } = req.body;
   if (!PASSWORD_RULE.test(newPassword || '')) throw bad('Password must be at least 8 characters and contain letters and numbers');
-  await verifyOtp({ email, purpose: 'RESET', code });
+  // The code is checked first, so only someone holding a valid code learns anything about the password.
+  const otp = await verifyOtp({ email, purpose: 'RESET', code, consume: false });
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user) throw bad('Invalid request');
+  if (user.passwordHash && (await bcrypt.compare(String(newPassword), user.passwordHash))) {
+    // counts as an attempt (max 5) but keeps the code valid, so the user can simply choose another password
+    await prisma.otp.update({ where: { id: otp.id }, data: { attempts: { increment: 1 } } });
+    throw bad(SAME_PASSWORD);
+  }
+  await prisma.otp.update({ where: { id: otp.id }, data: { usedAt: new Date() } });
   await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await bcrypt.hash(newPassword, 12), mustChangePassword: false, failedLogins: 0, lockedUntil: null } });
   await audit({ user, ip: req.ip }, 'PASSWORD_RESET', { entityType: 'USER', entityId: user.id });
-  await notifyUser(user, { title: 'Password changed', body: 'Your BJAS password was reset. If this was not you, contact the system administrator immediately.' });
+  await notifyUser(user, { title: 'Password changed', body: 'Your BJAS password was reset. If this was not you, contact the system administrator immediately.', mail: require('../lib/emailTemplates').passwordResetEmail({ name: user.name }) });
   res.json({ message: 'Password updated. You can now sign in.' });
 }));
 
@@ -161,6 +175,7 @@ router.post('/change-password', requireAuth, ah(async (req, res) => {
   if (!PASSWORD_RULE.test(newPassword || '')) throw bad('Password must be at least 8 characters and contain letters and numbers');
   const user = await prisma.user.findUnique({ where: { id: req.user.id } });
   if (user.passwordHash && !(await bcrypt.compare(String(currentPassword || ''), user.passwordHash))) throw bad('Current password is incorrect');
+  if (user.passwordHash && (await bcrypt.compare(String(newPassword), user.passwordHash))) throw bad(SAME_PASSWORD);
   await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await bcrypt.hash(newPassword, 12), mustChangePassword: false } });
   await audit(req, 'PASSWORD_CHANGED', { entityType: 'USER', entityId: user.id });
   res.json({ message: 'Password changed' });
@@ -197,7 +212,9 @@ router.post('/register-request', strict, ah(async (req, res) => {
     const citizen = await fetchCitizen(String(d.cid));
     if (!citizen) return res.json(message); // avoid CID enumeration
     const emp = await fetchEmployee(String(d.cid)).catch(() => null);
-    identity = { name: citizen.name, country: 'Bhutan', ...(emp || {}) };
+    identity = { name: citizen.name, country: 'Bhutan', ...(emp || {}), identitySource: emp ? 'ZEST' : 'DCRC' };
+  } else {
+    identity = { identitySource: 'MANUAL' };
   }
   const data = { ...d, ...identity, email, password: undefined, ndiToken: undefined };
   await prisma.registrationRequest.create({ data: { requestedRole, data, email, cid: d.isBhutanese ? String(d.cid) : null } });
