@@ -1,0 +1,53 @@
+# BJAS database migration job.
+#
+# Applies any pending Prisma migrations to PostgreSQL, then exits. Run it before
+# rolling out a new version of the application; it is safe to run when there is
+# nothing to apply ("No pending migrations to apply").
+#
+# It uses the BJAS application image, so its tag below must be the SAME tag you are
+# about to deploy. Change it in both places on each release.
+#
+# A Job cannot be changed once created, so delete the old one first:
+#   kubectl -n bjas delete job bjas-migrate --ignore-not-found
+#   kubectl apply -f k8s/migrate-job.yaml
+#   kubectl -n bjas wait --for=condition=complete job/bjas-migrate --timeout=300s
+#   kubectl -n bjas logs job/bjas-migrate
+# Only roll out the application after the job has completed.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: bjas-migrate
+  namespace: bjas
+spec:
+  backoffLimit: 4                 # retries, e.g. while PostgreSQL is still starting
+  activeDeadlineSeconds: 600      # give up after 10 minutes
+  ttlSecondsAfterFinished: 86400  # clean itself up a day after finishing
+  template:
+    metadata:
+      labels:
+        app: bjas-migrate
+    spec:
+      restartPolicy: Never
+      imagePullSecrets:
+        - name: bjas-harbor
+      containers:
+        - name: migrate
+          image: dev-harbor.systems.gov.bt/bjas/bjas-app:staging-v2
+          # Same as "npx prisma migrate deploy"; npx is not in the hardened image.
+          command: ["node", "node_modules/prisma/build/index.js", "migrate", "deploy"]
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: bjas-secrets
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: bjas-secrets
+                  key: POSTGRES_PASSWORD
+            # Built from the two values above. If the password contains characters
+            # such as @ : / ? # it must be URL-encoded; in that case store a ready
+            # DATABASE_URL in bjas-secrets and reference that key here instead.
+            - name: DATABASE_URL
+              value: postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@bjas-postgres:5432/bjas?schema=public

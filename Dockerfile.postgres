@@ -1,0 +1,27 @@
+# Hardened PostgreSQL image for BJAS (push to Harbor as bjas/postgres:16-alpine).
+#
+# The official postgres:16-alpine image fails the Harbor (Trivy) scan for two reasons:
+#   1. Alpine packages (busybox, ssl_client, krb5-libs) older than their security fixes.
+#   2. gosu, a Go program used once at start-up to drop from root to the postgres user.
+#      It carries an old Go standard library, which the scanner reports as dozens of
+#      "stdlib" and golang.org/x/sys findings.
+#
+# This image upgrades the Alpine packages and swaps gosu for su-exec, a tiny C program
+# from Alpine that takes the same arguments, so no Go code is left in the image.
+# PostgreSQL itself is untouched.
+#
+# gosu must be deleted outright, with the entrypoint pointed at su-exec. Leaving a
+# link named /usr/local/bin/gosu makes the scanner keep reporting the old Go binary
+# from the base layer at that path.
+#
+# Build:  docker build -f Dockerfile.postgres -t dev-harbor.systems.gov.bt/bjas/postgres:16-alpine .
+# Rebuild and push regularly (for example monthly) so new Alpine fixes are picked up.
+FROM postgres:16-alpine
+
+RUN apk upgrade --no-cache \
+ && apk add --no-cache su-exec \
+ && rm -f /usr/local/bin/gosu /usr/local/bin/su-exec \
+ && sed -i 's/exec gosu postgres/exec su-exec postgres/' /usr/local/bin/docker-entrypoint.sh \
+ && grep -q 'exec su-exec postgres' /usr/local/bin/docker-entrypoint.sh \
+ && ! grep -q 'gosu' /usr/local/bin/docker-entrypoint.sh \
+ && su-exec postgres true
