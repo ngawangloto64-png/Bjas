@@ -31,7 +31,7 @@ spec:
         - name: bjas-harbor
       containers:
         - name: postgres
-          image: dev-harbor.systems.gov.bt/bjas/postgres:16-alpine
+          image: dev-harbor.systems.gov.bt/bjas/postgres:16-alpine-r1
           ports:
             - containerPort: 5432
           env:
