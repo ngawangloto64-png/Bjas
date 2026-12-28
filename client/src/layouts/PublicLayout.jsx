@@ -98,6 +98,18 @@ export default function PublicLayout() {
   useEffect(() => { document.title = site.journalName; }, [site.journalName]);
   const [open, setOpen] = useState(false);
   const loc = useLocation();
+  // The header stays pinned while scrolling, so it shrinks once the page moves: smaller
+  // banner, no tagline. Two thresholds (shrink past 80px, grow back near the top) stop
+  // it flickering, because shrinking the header itself shifts the page slightly.
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    let frame = 0;
+    const update = () => { frame = 0; const y = window.scrollY; setCompact((c) => (c ? y > 10 : y > 80)); };
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(update); };
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame); };
+  }, []);
   useEffect(() => { setOpen(false); api.post('/public/visit', { path: loc.pathname }).catch(() => {}); }, [loc.pathname]);
   const bare = BARE.includes(loc.pathname) || loc.pathname.startsWith('/submit');
   return (
@@ -109,14 +121,16 @@ export default function PublicLayout() {
         </div>
       </div>
       <header className="glass-strong sticky top-0 z-30 rounded-none border-x-0 border-t-0">
-        <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2.5 sm:gap-4 sm:py-4">
+        <div className={cx('mx-auto flex max-w-7xl items-center gap-3 px-4 transition-[padding] duration-200 motion-reduce:transition-none sm:gap-4', compact ? 'py-1.5 sm:py-2' : 'py-2.5 sm:py-3')}>
           {/* The banner is the journal's name and logo in one, so no separate title text.
-              Its artwork has a white background, hence the white plate (kept white in dark mode). */}
-          <Link to="/" aria-label={site.journalName} className="block min-w-0 flex-1">
-            <span data-keep-light className="block overflow-hidden rounded-lg bg-white p-1 shadow-sm ring-1 ring-slate-900/5 sm:rounded-xl sm:p-1.5">
-              <img src={site.img('bannerImage') || '/banner.jpg'} alt={site.journalName} width="1920" height="345" className="block h-auto w-full" />
+              Its artwork has a white background, hence the white plate (kept white in dark mode).
+              It is deliberately drawn about 35% longer than its natural shape (object-fill). */}
+          <Link to="/" aria-label={site.journalName} className="block min-w-0">
+            <span data-keep-light className="inline-block max-w-full overflow-hidden rounded-lg bg-white p-1 align-top shadow-sm ring-1 ring-slate-900/5 sm:rounded-xl">
+              <img src={site.img('bannerImage') || '/banner.jpg'} alt={site.journalName} width="1920" height="345"
+                className={cx('block max-w-full object-fill transition-[width,height] duration-200 motion-reduce:transition-none', compact ? 'h-9 w-[270px] sm:h-11 sm:w-[330px]' : 'h-11 w-[300px] sm:h-20 sm:w-[600px]')} />
             </span>
-            <p className="mt-1 text-[10px] leading-tight text-slate-500 sm:mt-1.5 sm:text-xs">{site.tagline}</p>
+            {!compact && <p className="mt-1 text-[10px] leading-tight text-slate-500 sm:text-xs">{site.tagline}</p>}
           </Link>
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <ThemeToggle />
