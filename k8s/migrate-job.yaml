@@ -32,7 +32,7 @@ spec:
         - name: bjas-harbor
       containers:
         - name: migrate
-          image: dev-harbor.systems.gov.bt/bjas/bjas-app:staging-v2
+          image: dev-harbor.systems.gov.bt/bjas/bjas-app:staging-v3
           # Same as "npx prisma migrate deploy"; npx is not in the hardened image.
           command: ["node", "node_modules/prisma/build/index.js", "migrate", "deploy"]
           env:
