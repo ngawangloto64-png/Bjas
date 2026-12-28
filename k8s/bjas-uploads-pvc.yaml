@@ -1,0 +1,13 @@
+
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: bjas-uploads
+  namespace: bjas
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: openebs-rwx
+  resources:
+    requests:
+      storage: 5Gi

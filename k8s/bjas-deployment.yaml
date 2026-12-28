@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bjas-app
+  namespace: bjas
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bjas-app
+  template:
+    metadata:
+      labels:
+        app: bjas-app
+    spec:
+      imagePullSecrets:
+        - name: bjas-harbor
+      containers:
+        - name: bjas-app
+          image: dev-harbor.systems.gov.bt/bjas/bjas-app:staging-v3
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 4000
+          envFrom:
+            - configMapRef:
+                name: bjas-config
+            - secretRef:
+                name: bjas-app-secrets
+          volumeMounts:
+            - name: uploads
+              mountPath: /app/server/uploads
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 4000
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 4000
+            initialDelaySeconds: 30
+            periodSeconds: 20
+      volumes:
+        - name: uploads
+          persistentVolumeClaim:
+            claimName: bjas-uploads

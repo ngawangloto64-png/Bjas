@@ -1,0 +1,21 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: bjas-ingress
+  namespace: bjas
+spec:
+  tls:
+    - hosts:
+        - test-bjas.systems.gov.bt
+      secretName: systems-tls
+  rules:
+    - host: test-bjas.systems.gov.bt
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: bjas-service
+                port:
+                  number: 80
